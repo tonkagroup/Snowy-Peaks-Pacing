@@ -1,5 +1,5 @@
 {
-  "_note": "The one list of site types, read by the Python importer and the JavaScript engine alike. A Campspot type name is matched after removing '(PF)', ignoring case and extra spaces. A name not listed here is reported as unrecognised. Groups with import=false are skipped when reading daily occupancy reports.",
+  "_note": "The one list of site types, read by the Python importer and the JavaScript engine alike. A Campspot type name is matched after removing '(PF)', ignoring case and extra spaces. A name not listed here is reported as unrecognised. Groups with import=false are skipped when reading daily occupancy reports. A type with \"seasons\" (e.g. [\"winter\"]) is open only in those seasons: in other seasons its sites are left out of capacity and fill % (owner, Dec 2026: Winter Electric Only sites are winter-only).",
   "groups": {
     "RV Site":         { "import": true },
     "Lodging":         { "import": true },
@@ -19,8 +19,8 @@
     { "name": "Standard Back-In (50AMP)",              "group": "RV Site", "campspot": ["Standard Back-In (50AMP)"] },
     { "name": "Back-In (30AMP)",                       "group": "RV Site", "campspot": ["Back-In (30AMP)"] },
     { "name": "Back-In Water & Electric (30AMP)",      "group": "RV Site", "campspot": ["Back-In Water & Electric (30AMP)"] },
-    { "name": "Winter Electric Only Pull-Thru",        "group": "RV Site", "campspot": ["Winter Electric Only Pull-Thru"] },
-    { "name": "Winter Electric Only Back-In",          "group": "RV Site", "campspot": ["Winter Electric Only Back-In"] },
+    { "name": "Winter Electric Only Pull-Thru",        "group": "RV Site", "campspot": ["Winter Electric Only Pull-Thru"], "seasons": ["winter"] },
+    { "name": "Winter Electric Only Back-In",          "group": "RV Site", "campspot": ["Winter Electric Only Back-In"], "seasons": ["winter"] },
     { "name": "Overflow",                              "group": "RV Site", "campspot": ["Overflow"] },
     { "name": "Room with 2 Queen Beds",                "group": "Lodging", "campspot": ["Room with 2 Queen Beds"] },
     { "name": "Deluxe RV Sleeps 4",                    "group": "Lodging", "campspot": ["Deluxe RV Sleeps 4"] },

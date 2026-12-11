@@ -31,6 +31,17 @@ for (const c of cancellations) {
   const r = p.cancellations({ season: c.season, as_of: c.as_of }).rows[0] || { cancelled_sites: 0, nights: 0, fees_kept: 0 };
   if (r.cancelled_sites !== c.cancelled_sites || r.nights !== c.nights || Math.abs(r.fees_kept - c.fees_kept) > 1) fail("cancellations", c, r);
 }
+// capacity: winter-only site types count in winter seasons, never in summer (owner rule, site_types.json "seasons")
+for (const season of Object.keys(p.seasons)) {
+  const s = p.seasons[season], o = p.config[season], kind = season.split("-")[0];
+  let want = 0;
+  for (const [t, byStay] of Object.entries(s.sites))
+    if (!p.siteTypes.openIn[t] || p.siteTypes.openIn[t].includes(kind))
+      for (const [d, n] of Object.entries(byStay)) if (s.series[t]?.[d] && d >= o.open && d <= o.close) want += n;
+  const got = p.bookedNights({ season, stay_from: o.open, stay_to: o.close }).rows[0]?.site_nights_available ?? 0;
+  if (got !== want) fail("capacity", season, got, want);
+}
+if (!Object.keys(p.siteTypes.openIn).length) fail("no winter-only site types loaded");
 console.log(`${bookings.length} lookups (each also by month, stay date, site type and site group), booking curves, ` +
             `${cancellations.length} cancellation counts: ${bad} mismatches`);
 process.exit(bad ? 1 : 0);

@@ -11,7 +11,7 @@
 | Revenue measure | Campspot Site Revenue = rent-roll Reservation Charges. Miscellaneous charges are excluded: they are mostly deposits, many returned in spring | owner |
 
 Site types in the rent roll, grouping (confirmed by owner):
-- **RV Site**: every Pull-Through / Pull-Thru / Back-In variant, Overflow, Winter Electric Only (winter-only types)
+- **RV Site**: every Pull-Through / Pull-Thru / Back-In variant, Overflow, Winter Electric Only (winter-only types: owner confirmed Dec 2026 they are winter sites only, so they are left out of summer capacity and fill %; set by `"seasons": ["winter"]` in `site_types.json`)
 - **Mobile Home Lot**: Standard Double Wide Mobile Home Lot (6 sites)
 - **Lodging**: Room with 2 Queen Beds, Deluxe RV Sleeps 4, Deluxe RV Sleeps 5, Luxury RV Sleeps 6
 - **Tent**: Standard Tent Site, Primitive Tent Site

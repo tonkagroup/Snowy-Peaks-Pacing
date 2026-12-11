@@ -7,7 +7,9 @@ export function siteTypeIndex(siteTypes) {
   const types = siteTypes.types.filter((t) => imported(t.group)).map((t) => t.name);
   const groupOf = Object.fromEntries(siteTypes.types.map((t) => [t.name, t.group]));
   const groups = [...new Set(siteTypes.types.filter((t) => imported(t.group)).map((t) => t.group))];
-  return { types, groupOf, groups };
+  // Season kinds a type is open in ("summer", "winter"); a type with no list is open in every season.
+  const openIn = Object.fromEntries(siteTypes.types.filter((t) => t.seasons).map((t) => [t.name, t.seasons]));
+  return { types, groupOf, groups, openIn };
 }
 
 export class PacingCore {
@@ -93,9 +95,11 @@ export class PacingCore {
     const types = this._types(s, site_types, site_groups);
     const groups = {};
     let revenueMissing = false;
+    const kind = String(season).split("-")[0];
     for (const t of types) {
       const byStay = s.series[t];
       if (!byStay) continue;
+      const open = !this.siteTypes.openIn[t] || this.siteTypes.openIn[t].includes(kind);
       for (const [stay, entries] of Object.entries(byStay)) {
         if (stay < stay_from || stay > stay_to) continue;
         const e = lastAtOrBefore(entries, i);
@@ -108,7 +112,7 @@ export class PacingCore {
         g.nights += nights;
         // nights with no revenue data (a zero-night row with no revenue is not missing anything)
         if (rev === null) { if (nights > 0) { revenueMissing = true; g.nightsNoRev += nights; } } else g.revenue += rev / 100;  // stored in cents
-        g.capacity += s.sites[t]?.[stay] ?? 0;
+        if (open) g.capacity += s.sites[t]?.[stay] ?? 0;  // winter-only sites are not summer capacity
       }
     }
     const rows = Object.entries(groups).sort().map(([k, g]) => ({
