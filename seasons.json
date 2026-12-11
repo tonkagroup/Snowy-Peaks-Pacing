@@ -1,0 +1,10 @@
+{
+  "_note": "One entry per season; add the next one before its bookings open. open..close are the first and last nights of the season (both included). A stay date belongs to the season whose range contains it. 'revision': bump it when a completed season's data is corrected in the repo, so the live site replaces its stored copy.",
+  "summer-2024":    { "name": "Summer 2024",    "open": "2024-05-01", "close": "2024-09-30", "revision": 1 },
+  "winter-2024-25": { "name": "Winter 2024-25", "open": "2024-10-01", "close": "2025-04-30", "revision": 1 },
+  "summer-2025":    { "name": "Summer 2025",    "open": "2025-05-01", "close": "2025-09-30", "revision": 1 },
+  "winter-2025-26": { "name": "Winter 2025-26", "open": "2025-10-01", "close": "2026-04-30", "revision": 1 },
+  "summer-2026":    { "name": "Summer 2026",    "open": "2026-05-01", "close": "2026-09-30", "revision": 1 },
+  "winter-2026-27": { "name": "Winter 2026-27", "open": "2026-10-01", "close": "2027-04-30", "revision": 1 },
+  "summer-2027":    { "name": "Summer 2027",    "open": "2027-05-01", "close": "2027-09-30", "revision": 1 }
+}

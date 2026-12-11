@@ -1,0 +1,35 @@
+{
+  "_note": "The one list of site types, read by the Python importer and the JavaScript engine alike. A Campspot type name is matched after removing '(PF)', ignoring case and extra spaces. A name not listed here is reported as unrecognised. Groups with import=false are skipped when reading daily occupancy reports.",
+  "groups": {
+    "RV Site":         { "import": true },
+    "Lodging":         { "import": true },
+    "Tent":            { "import": true },
+    "Mobile Home Lot": { "import": false, "why": "Not in most daily occupancy reports (the 'Other' category is not selected); importing it only where present would make booking curves jump. Rebuilt for every day from booking records instead." },
+    "Excluded":        { "import": false, "why": "Not a stay: RV storage and add-ons." }
+  },
+  "types": [
+    { "name": "Pull-Through (50AMP)",                  "group": "RV Site", "campspot": ["Pull-Through (50AMP)"] },
+    { "name": "Premium Pull-Through (50AMP)",          "group": "RV Site", "campspot": ["Premium Pull-Through (50AMP)"] },
+    { "name": "Luxury Pull-Through (50AMP)",           "group": "RV Site", "campspot": ["Luxury Pull-Through (50AMP)"] },
+    { "name": "Standard Pull-Thru (50AMP)",            "group": "RV Site", "campspot": ["Standard Pull-Thru (50AMP)"] },
+    { "name": "Pull-Through (30AMP)",                  "group": "RV Site", "campspot": ["Pull-Through (30AMP)"] },
+    { "name": "Pull Through With Patio and Parking",   "group": "RV Site", "campspot": ["Pull Through With Patio and Parking Space"] },
+    { "name": "Back-In (50AMP)",                       "group": "RV Site", "campspot": ["Back-In (50AMP)"] },
+    { "name": "Premium Back-In (50AMP)",               "group": "RV Site", "campspot": ["Premium Back In (50AMP)"] },
+    { "name": "Standard Back-In (50AMP)",              "group": "RV Site", "campspot": ["Standard Back-In (50AMP)"] },
+    { "name": "Back-In (30AMP)",                       "group": "RV Site", "campspot": ["Back-In (30AMP)"] },
+    { "name": "Back-In Water & Electric (30AMP)",      "group": "RV Site", "campspot": ["Back-In Water & Electric (30AMP)"] },
+    { "name": "Winter Electric Only Pull-Thru",        "group": "RV Site", "campspot": ["Winter Electric Only Pull-Thru"] },
+    { "name": "Winter Electric Only Back-In",          "group": "RV Site", "campspot": ["Winter Electric Only Back-In"] },
+    { "name": "Overflow",                              "group": "RV Site", "campspot": ["Overflow"] },
+    { "name": "Room with 2 Queen Beds",                "group": "Lodging", "campspot": ["Room with 2 Queen Beds"] },
+    { "name": "Deluxe RV Sleeps 4",                    "group": "Lodging", "campspot": ["Deluxe RV Sleeps 4"] },
+    { "name": "Deluxe RV Sleeps 5",                    "group": "Lodging", "campspot": ["Deluxe RV Sleeps 5"] },
+    { "name": "Luxury RV Sleeps 6",                    "group": "Lodging", "campspot": ["Luxury RV Sleeps 6"] },
+    { "name": "Standard Tent Site",                    "group": "Tent",    "campspot": ["Standard Tent Site"] },
+    { "name": "Primitive Tent Site",                   "group": "Tent",    "campspot": ["Primitive Tent Site"] },
+    { "name": "Mobile Home Lot",                       "group": "Mobile Home Lot", "campspot": ["Standard Double Wide Mobile Home Lot"] },
+    { "name": "RV Storage",                            "group": "Excluded", "campspot": ["RV Storage"] },
+    { "name": "Additional Tent",                       "group": "Excluded", "campspot": ["Additional Tent"] }
+  ]
+}

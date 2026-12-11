@@ -6,16 +6,16 @@
 | Reservation system | Campspot (same as Grizzly) | rent roll |
 | Seasons | Summer May 1 - Sep 30; Winter Oct 1 - Apr 30 (crosses the new year) | owner |
 | Guest mix | Winter: almost all 7-month or monthly stays. Summer: ~60% nightly, rest monthly | owner; rent roll shows nightly = ~57% of summer revenue, ~39% of summer nights |
-| Booking window | Reservations open around Jan 1 for the coming season | owner (to confirm which season) |
+| Booking window | Summer: bookings from around Jan 1 (some in the fall before). Winter: bookings start in late summer | owner; origination report agrees (see PHASE-0-FINDINGS) |
 | Other inventory | Lodging, plus mobile homes the park owns and rents out | owner |
-| Revenue measure | Reservation Charges (proposed, as at Grizzly) | to confirm |
+| Revenue measure | Campspot Site Revenue = rent-roll Reservation Charges. Miscellaneous charges are excluded: they are mostly deposits, many returned in spring | owner |
 
-Site types in the rent roll, proposed grouping:
+Site types in the rent roll, grouping (confirmed by owner):
 - **RV Site**: every Pull-Through / Pull-Thru / Back-In variant, Overflow, Winter Electric Only (winter-only types)
 - **Mobile Home Lot**: Standard Double Wide Mobile Home Lot (6 sites)
 - **Lodging**: Room with 2 Queen Beds, Deluxe RV Sleeps 4, Deluxe RV Sleeps 5, Luxury RV Sleeps 6
 - **Tent**: Standard Tent Site, Primitive Tent Site
-- **RV Storage**: excluded from nights, revenue and fill
+- **RV Storage** and add-ons: excluded from nights, revenue and fill
 
 ## Differences from Grizzly that change the build
 1. Two seasons a year, and winter spans two calendar years. Grizzly keys every season by the calendar year of

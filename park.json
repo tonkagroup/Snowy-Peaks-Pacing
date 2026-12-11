@@ -1,0 +1,8 @@
+{
+  "_note": "Park settings shared by the importer, the daily update and the site. park_match must appear in the Park Name column of every report; files for any other park are rejected.",
+  "name": "Snowy Peaks RV Park",
+  "park_match": "Snowy Peaks",
+  "location": "Buena Vista, CO",
+  "time_zone": "America/Denver",
+  "row_limit": 5000
+}
