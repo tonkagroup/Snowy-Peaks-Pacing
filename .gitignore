@@ -1,0 +1,6 @@
+# Raw Campspot exports contain guest names/addresses and live in Google Drive, never in this repo
+raw/
+*.sqlite
+__pycache__/
+node_modules/
+.netlify/
