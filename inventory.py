@@ -14,7 +14,7 @@ warnings.filterwarnings('ignore')
 import openpyxl
 
 STAMP = re.compile(r'(\d{4}-\d{2}-\d{2})T(\d{4})')
-ROW_LIMIT = 5000                      # Campspot silently truncates exports at this many rows
+ROW_LIMIT = 5000    # Campspot's scheduled (emailed) reports stop at exactly this many rows; exports pulled by hand do not
 ROUND_LIMITS = (1000, 2000, 10000)    # other systems' usual caps: flagged as suspicious
 
 DATE_FORMATS = (('YYYY-MM-DD', '%Y-%m-%d'), ('M/D/YYYY', '%m/%d/%Y'), ('MM-DD-YYYY', '%m-%d-%Y'))
@@ -96,10 +96,10 @@ def main(src, out, seasons_path=None):
         kind, h = classify(rows)
         rec.update(type=kind, layout=' | '.join(h), rows=max(len(rows) - 1, 0))
         if not m: rec['flags'].append('no report date in name')
-        if rec['rows'] >= ROW_LIMIT: rec['flags'].append(f'TRUNCATED: {rec["rows"]} rows (export limit {ROW_LIMIT})')
+        if rec['rows'] == ROW_LIMIT: rec['flags'].append(f'TRUNCATED: {rec["rows"]} rows (export limit {ROW_LIMIT})')
         elif rec['rows'] in ROUND_LIMITS: rec['flags'].append(f'suspicious: exactly {rec["rows"]} rows')
         stays, fmts = [], collections.Counter()
-        truncated = rec['rows'] >= ROW_LIMIT          # a cut-off file never feeds the totals
+        truncated = rec['rows'] == ROW_LIMIT          # a cut-off file never feeds the totals
         if kind == 'occupancy by site type':
             id_, it, io_, ir, ia = (col(h, 'Date'), col(h, 'Site Type Name', 'Site Type'), col(h, 'Occupied Sites'),
                                     col(h, 'Site Revenue', 'Revenue'), col(h, 'Active Sites', 'Available Sites'))

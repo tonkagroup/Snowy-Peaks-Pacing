@@ -50,3 +50,33 @@ Monthly revenue differs by up to ~3% either way because monthly stays are spread
    season months ahead with long-term guests, so an identical file is not proof of a stale copy. Rule for Phase 1:
    treat a file as stale only if an overlapping report or the origination/cancellation reports show activity that day.
 6. **No Summer 2027 report yet.** Bookings open around Jan 1; its daily history starts only once the report exists.
+
+## One-off exports (retrieved Dec 11, 2026)
+
+| Export | Rows | Covers | Check |
+|---|---|---|---|
+| Daily Revenue and Occupancy by Site Type, 2025-05-01 to 2025-09-30 | 3,060 | full Summer 2025 | nights = rent roll exactly (10,452, excluding mobile home lots); Site Revenue +0.3% |
+| same, 2025-10-01 to 2026-04-30 | 4,238 | full Winter 2025-26 | nights exact (15,322); Site Revenue -0.3% |
+| same, 2026-05-01 to 2026-09-30 | 2,907 | full Summer 2026 | nights exact (9,673); Site Revenue +0.1% |
+| Reservation Item Origination Report, bookings 2023-12-08 to 2026-12-09 | 5,888 | every booked item, with booking date and source | rebuilt nights vs rent roll: Summer 2024 -0.2%, Winter 2024-25 0.0%, Summer 2025 +0.3%, Winter 2025-26 -1.2%, Summer 2026 +0.4%, Winter 2026-27 0.0% |
+| Cancelations, 2023-12-01 to 2026-12-11 | 561 | every cancellation (560 cancelled items in the origination report) | |
+
+- These occupancy exports also leave out the mobile home lots ("Other" category); the origination report includes
+  them (41 items) and 53 add-on items, which are excluded.
+- Exports pulled by hand are not limited to 5,000 rows (the origination export has 5,888); only scheduled report
+  emails stop at exactly 5,000. Truncation is now flagged at exactly 5,000 rows.
+- Winter 2023-24 is not rebuildable (most of it was booked before Dec 2023). Summer 2024 onward is.
+
+## Booking windows (from the origination report; share of booked items by booking date)
+
+| Season | First booking | 10% booked by | 50% by | 90% by |
+|---|---|---|---|---|
+| Summer 2024 | 2023-12-08 | 2024-01-26 | 2024-06-14 | 2024-09-01 |
+| Winter 2024-25 | 2023-12-18 | 2024-06-17 | 2024-10-04 | 2025-03-12 |
+| Summer 2025 | 2024-07-03 | 2025-02-05 | 2025-06-18 | 2025-09-03 |
+| Winter 2025-26 | 2025-01-03 | 2025-08-13 | 2025-10-24 | 2026-03-30 |
+| Summer 2026 | 2025-08-14 | 2026-02-14 | 2026-06-20 | 2026-09-03 |
+| Winter 2026-27 | 2026-01-13 | 2026-08-03 | 2026-09-28 | 2026-11-06 |
+
+Summer: half of all bookings are made after the season starts (short-notice nightly guests), so in-season pickup
+matters most. Winter: a few bookings from January, most made Aug-Oct, half by about the opening day.
