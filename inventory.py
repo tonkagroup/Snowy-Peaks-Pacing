@@ -54,7 +54,7 @@ def classify(rows):
     if not rows: return 'empty', []
     h = [str(x).strip() for x in rows[0]]
     if 'Stay Date' in h: return 'occupancy (wide, nights only)', h
-    if col(h, 'Origination Date') is not None: return 'originations', h
+    if any(x.startswith('Origination') for x in h): return 'originations', h
     if col(h, 'Cancelation Date', 'Cancelation (Park TZ) Time', 'Cancellation Date') is not None: return 'cancellations', h
     if col(h, 'Date') is not None and col(h, 'Occupied Sites') is not None: return 'occupancy by site type', h
     return 'unknown', h
@@ -121,6 +121,7 @@ def main(src, out, seasons_path=None):
                 if d: fmts[f] += 1; stays.append(d)
         elif kind in ('cancellations', 'originations'):
             ia = col(h, 'Arrival Date', 'Arrival')
+            if ia is None and len(rows) > 1 and not any(str(x).strip() for x in rows[0]): rec['flags'].append('blank header row')
             for r in rows[1:]:
                 if ia is not None and len(r) > ia:
                     d, f = parse_date(r[ia])
@@ -136,7 +137,9 @@ def main(src, out, seasons_path=None):
     for rs in by_series.values():
         rs.sort(key=lambda r: (r['report_date'], r['name']))
         for prev, r in zip(rs, rs[1:]):
-            if r['md5'] == prev['md5']:
+            if r['md5'] == prev['md5'] and r['type'] in ('cancellations', 'originations'):
+                r['flags'].append('identical to previous (no new events: normal)')
+            elif r['md5'] == prev['md5']:
                 selling = r['stay_to'] and r['report_date'] and r['stay_to'] > r['report_date']
                 r['flags'].append('STALE copy of previous report' if selling else 'identical to previous (season over: normal)')
             elif r['report_date'] and r['report_date'] == prev['report_date']:
@@ -212,7 +215,9 @@ def write_report(files, by_series, totals, occ, skipped, src, out, seasons):
             L.append(f'- Layout {i} (from {since}): `{lay[:400]}`')
         for r in rs:
             for f in r['flags']:
-                if not f.startswith('identical to previous'): L.append(f'- {r["report_date"] or r["name"]}: {f}')
+                if not f.startswith('identical to previous') and not f.startswith('TRUNCATED'): L.append(f'- {r["report_date"] or r["name"]}: {f}')
+        tr = sorted(r['report_date'] for r in rs if any(f.startswith('TRUNCATED') for f in r['flags']))
+        if tr: L.append(f'- TRUNCATED at the {ROW_LIMIT}-row export limit: {len(tr)} files, {tr[0]} to {tr[-1]}')
         L.append('')
     # season summary
     L += ['## Season totals (latest occupancy report for each stay date)', '',
@@ -241,7 +246,9 @@ def write_report(files, by_series, totals, occ, skipped, src, out, seasons):
         L.append('No occupancy-by-site-type report was recognised.')
     unknown = [r for r in files if r['type'] in ('unknown', 'unreadable')]
     if unknown:
-        L += ['', '## Files not recognised', ''] + [f'- `{r["path"]}`: {r["type"]}; columns `{r["layout"][:300]}`' for r in unknown]
+        groups = collections.OrderedDict()
+        for r in unknown: groups.setdefault((r['series'], r['type'], r['layout']), []).append(r)
+        L += ['', '## Files not recognised', ''] + [f'- `{k[0]}` ({len(v)} files, {k[1]}): columns `{k[2][:300]}`' for k, v in groups.items()]
     open(os.path.join(out, 'inventory.md'), 'w').write('\n'.join(L) + '\n')
 
 if __name__ == '__main__':
