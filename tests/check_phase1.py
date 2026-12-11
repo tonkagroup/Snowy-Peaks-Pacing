@@ -37,7 +37,10 @@ def file_by_month(path, as_of):
     """Sums by (season, month) of a report file, and the stay dates it covers."""
     rows = build_db.read_rows(path)
     m, stays = C.defaultdict(lambda: [0, 0.0]), set()
-    for (_a, d, t, n, rev, _s, _f) in build_db.tall_rows(rows, as_of, 'tall'):
+    tall = build_db.tall_rows(rows, as_of, 'tall')
+    if len(rows) - 1 == build_db.ROW_LIMIT:      # cut off: its last stay date is incomplete and not imported
+        last = max(r[1] for r in tall); tall = [r for r in tall if r[1] < last]
+    for (_a, d, t, n, rev, _s, _f) in tall:
         stays.add(d)
         if season_of(d) and imported(t) and 'DO NOT USE' not in t.upper():
             m[(season_of(d), d[:7])][0] += n; m[(season_of(d), d[:7])][1] += rev or 0
@@ -51,6 +54,9 @@ def spot_days(db, raw):
                    'NEW_Snowy_Peaks_Daily_Revenue_and_Occupancy_Repo'):
         cand = [f for f in files if f.startswith(series) and f in used]
         if cand: picks += [cand[len(cand) // 3], cand[-1]]
+    # cut-off reports during Summer 2026's booking season (only their complete stay dates are imported)
+    picks += [f for f in files if f in used and f.startswith('Snowy_Peaks_Full_Year_2026_')
+              and build_db.STAMP.search(f).group(1) in ('2026-02-10', '2026-06-15', '2026-08-20')]
     for f in picks:
         as_of = build_db.STAMP.search(f).group(1)
         want, stays = file_by_month(os.path.join(raw, f), as_of)

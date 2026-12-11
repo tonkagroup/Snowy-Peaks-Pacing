@@ -150,9 +150,13 @@ def main(src, out, until=None):
     state = {}            # (stay date, site type) -> latest (nights, revenue), to record types a report leaves out
     last_hash = {}
     for as_of, _t, series, f, kind, rows in reports:
-        if kind == 'tall' and len(rows) - 1 == ROW_LIMIT:
-            log(db, f, 'rejected', len(rows) - 1, f'cut off at the {ROW_LIMIT}-row export limit'); continue
         out_rows = tall_rows(rows, as_of, 'tall') if kind == 'tall' else wide_rows(rows, as_of, tall_range.get(as_of))
+        cut = kind == 'tall' and len(rows) - 1 == ROW_LIMIT
+        if cut and out_rows:
+            # Campspot keeps the earliest stay dates (every site type) and stops mid-way through one day: keep the
+            # stay dates before that day (checked: the Sep 30 2026 cut-off report equals the final export there)
+            last = max(r[1] for r in out_rows)
+            out_rows = [r for r in out_rows if r[1] < last]
         # An identical file is either a quiet day or a stale copy; decided in step 3 from the booking records.
         h = hashlib.md5(open(os.path.join(src, f), 'rb').read()).hexdigest()
         if last_hash.get(series) == h and out_rows:
@@ -164,7 +168,8 @@ def main(src, out, until=None):
             prev = tall_range.get(as_of, (min(ds), max(ds)))
             tall_range[as_of] = (min(prev[0], min(ds)), max(prev[1], max(ds)))
         n = insert(db, out_rows, f, state)
-        log(db, f, 'ok', n, kind if out_rows else 'empty')
+        if cut: log(db, f, 'partial', n, f'cut off at the {ROW_LIMIT}-row export limit; kept stay dates before {last}')
+        else: log(db, f, 'ok', n, kind if out_rows else 'empty')
 
     # indexes before the per-stay-date steps below (the table holds millions of rows)
     db.execute('CREATE INDEX ix ON snap(season, as_of, stay_date)')
