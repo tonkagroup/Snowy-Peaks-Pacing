@@ -36,12 +36,29 @@ figure before it goes on a page, mark anything estimated.
 - Phase 3, hosting: `netlify.toml`, `/api/status` (shows which settings exist, never values; season dates only with
   the passcode) and a check page at `site/index.html`. Unlike Grizzly, no passcode set = no data served.
   Owner steps: `docs/SETUP-NETLIFY.md`. Done Dec 11 2026: owner created the Netlify project, set ASK_PASSCODE and ANTHROPIC_API_KEY (Production only, Snowy Peaks workspace key); check page shows both set and all four seasons (latest report 2026-12-11).
-- Phase 4: dashboard (replaces the check page; keep the check at /status.html or similar).
+- Phase 4, dashboard: `site/index.html`, `site/js/dashboard.mjs`, `site/js/charts.mjs`, `site/css/dashboard.css`
+  (Grizzly's, adapted: summer/winter seasons, months follow the season, compare = same kind a year earlier, Sites
+  filter by group or type, colours by recency within a kind). `/api/data` serves the bundled data behind the passcode;
+  the check page is now `/status.html`. Checked in a browser: headline figures equal engine lookups and the checked
+  finals (Summer 2025 10,452 / $564,679; Winter 2025-26 15,322 / $332,667; Summer 2026 9,673 / $537,187); no console
+  errors; desktop, phone, dark.
+  - `compact.py` now writes `gaps` per season (stretches before close with no usable report). The dashboard breaks
+    the curve there, shows a warning, and marks headline cards "not reliable". Phase 6 ingest must keep `gaps` as is
+    (new reports only add days at the end; the freshness line warns about a stale end).
+  - Fixed in Phase 4: `read_originations` took every version of a booking from overlapping origination reports
+    (daily emails from Mar 31 2026 + the full one-off export), double counting edited or later-cancelled bookings.
+    Now each confirmation comes only from the newest report holding it. Winter 2026-27 rebuilt total on Sep 9 2026
+    went 14,282 -> 7,023 (first real report Sep 10: 8,230); other seasons unchanged; Phase 1 check 0 failures;
+    engine 452 lookups 0 mismatches.
+  - Rebuilt history still runs low where it meets the first real report: Summer 2025 -5%, Winter 2025-26 -26%
+    (Sep 15-16 2025), Winter 2026-27 -15%. The page says so. Phase 7 to investigate (likely bookings missing from
+    origination reports, or moved between seasons).
+- Phase 5: question box.
 - Done: Winter Electric Only sites are winter-only (owner) and are left out of summer capacity (Summer 2026 RV fill 54.0% -> 55.2%).
 - Phase 7 items already known: Summer 2024 and Winter 2024-25 have no daily reports at all (rebuild whole
   seasons from booking records; rent roll gives finals); the 4 stale days were not estimated (another report covered
   the same season that day, so fill_stale_days skipped them: check); Summer 2026 report days Dec 19, 2025 - Dec 10, 2026 are missing (every scheduled
-  report was cut off) and need rebuilding from booking records (truncated files hold accurate partial rows);
+  report was cut off; that is the whole Summer 2026 booking season, so rebuild it before Summer 2027 booking opens) and need rebuilding from booking records (truncated files hold accurate partial rows);
   mobile home lots for every day; the report-timing lag at Snowy Peaks (reports arrive ~6:15am Mountain).
 
 ## Owner to-do in Campspot (before Jan 1, 2027)
