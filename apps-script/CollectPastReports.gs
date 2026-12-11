@@ -41,8 +41,8 @@ function walkWeeks_(key, fn) {
   const fmt = d => Utilities.formatDate(d, 'UTC', 'yyyy/MM/dd');
   while (weekStart.getTime() < Date.now() + 864e5) {
     const weekEnd = new Date(weekStart.getTime() + WEEK_);
-    // a day's margin each side: Gmail reads after:/before: in its own time zone; exact dates are checked below
-    const q = `${CONFIG.gmailQuery} after:${fmt(new Date(weekStart - 864e5))} before:${fmt(new Date(weekEnd.getTime() + 864e5))}`;
+    // two days' margin each side: Gmail reads after:/before: in its own time zone; exact dates are checked below
+    const q = `${CONFIG.gmailQuery} after:${fmt(new Date(weekStart - 2 * 864e5))} before:${fmt(new Date(weekEnd.getTime() + 2 * 864e5))}`;
     let start = 0, threads;
     do {
       threads = GmailApp.search(q, start, 100);
@@ -78,7 +78,9 @@ function preview() {
     const s = m.getSubject().replace(/\d{1,4}[-\/.]\d{1,2}[-\/.]\d{1,4}/g, '<date>').slice(0, 120);
     const e = subjects[s] = subjects[s] || { emails: 0, first: day(m.getDate()), last: day(m.getDate()) };
     e.emails++;
-    e.last = day(m.getDate());
+    const d = day(m.getDate());          // emails in a week arrive newest first: keep the true first and last
+    if (d < e.first) e.first = d;
+    if (d > e.last) e.last = d;
   });
   props.setProperty('preview_subjects', JSON.stringify(subjects));
   const reached = props.getProperty('preview_week');
