@@ -9,7 +9,10 @@
  *      saves its place: if the log says "Not finished", run it again. When it is done, the log lists the
  *      email subjects it found and how many of each. Check every report type is there and nothing unrelated
  *      is; adjust gmailQuery if needed (then run `resetAll` and `preview` again).
- *   3. Run `collect`, again until the log says "Done".
+ *   3. Run `collectAutomatically` once: it runs `collect` every 5 minutes by itself until every file is
+ *      copied, then switches itself off and emails you. You can close the browser meanwhile.
+ *      (Or run `collect` by hand, again and again, until the log says "Done".)
+ *      To stop it early, run `stopAutomatic`.
  *   4. In Drive, right-click the folder > Download. Upload the zip to the Claude session.
  *
  * Files keep the name the reservation system gave them. A name without a report date gets the
@@ -23,6 +26,9 @@ const CONFIG = {
               '(subject:"Snowy Peaks" OR subject:"Occupancy by Site Type" OR subject:Cancel OR subject:Origination)',
   from: '2023-01-01',     // earliest email to look at; empty weeks are quick
 };
+
+const AUTO_EVERY_MIN_ = 5;      // minutes between automatic runs (Google allows 1, 5, 10, 15 or 30)
+const AUTO_MAX_RUNS_ = 60;      // safety stop: about 5 hours of runs
 
 const STAMP_ = /\d{4}-\d{2}-\d{2}T\d{4}/;
 const WEEK_ = 7 * 864e5;
@@ -116,15 +122,65 @@ function collect() {
   if (!finished) {
     Logger.log('Not finished: copied %s file(s) this run, up to email from %s; %s in the folder. Run collect again.',
       copied, reached ? reached.slice(0, 10) : 'today', have.size);
-    return;
+    return { finished: false, copied: copied, total: have.size, reached: reached ? reached.slice(0, 10) : '' };
   }
   Logger.log('Done: copied %s file(s) this run; the folder "%s" holds %s files.', copied, CONFIG.folderName, have.size);
+  return { finished: true, copied: copied, total: have.size };
+}
+
+/** Run once: starts a timer that runs `collect` every few minutes until it is done, then emails you. */
+function collectAutomatically() {
+  stopAutomatic();
+  PropertiesService.getScriptProperties().setProperty('auto_runs', '0');
+  ScriptApp.newTrigger('autoCollectStep').timeBased().everyMinutes(AUTO_EVERY_MIN_).create();
+  Logger.log('Started: collect will run every %s minutes until every file is copied, then stop and email %s. ' +
+             'You can close this window. To stop early, run stopAutomatic.', AUTO_EVERY_MIN_, Session.getEffectiveUser().getEmail());
+  autoCollectStep();               // first run now
+}
+
+/** Called by the timer; not meant to be run by hand. */
+function autoCollectStep() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return;            // the previous run is still going
+  const props = PropertiesService.getScriptProperties();
+  const me = Session.getEffectiveUser().getEmail();
+  try {
+    const runs = Number(props.getProperty('auto_runs') || 0) + 1;
+    props.setProperty('auto_runs', String(runs));
+    const r = collect();
+    if (r.finished) {
+      stopAutomatic();
+      props.deleteProperty('auto_runs');
+      MailApp.sendEmail(me, 'Snowy Peaks: all report files copied',
+        `Every report attachment is now in the Drive folder "${CONFIG.folderName}" (${r.total} files, ${runs} runs).\n\n` +
+        'Next: in Google Drive, right-click the folder > Download, and upload the zip to the Claude session.');
+    } else if (runs >= AUTO_MAX_RUNS_) {
+      stopAutomatic();
+      MailApp.sendEmail(me, 'Snowy Peaks: copying stopped before finishing',
+        `The automatic copy stopped after ${runs} runs as a safety limit. ${r.total} files are in "${CONFIG.folderName}", ` +
+        `up to email from ${r.reached}. Run collectAutomatically again to carry on, or tell Claude.`);
+    }
+  } catch (e) {
+    stopAutomatic();
+    MailApp.sendEmail(me, 'Snowy Peaks: copying stopped with an error',
+      `The automatic copy stopped: ${e.message}\n\nFiles already copied are kept. Run collectAutomatically again to carry on, or send this email to Claude.`);
+    throw e;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Switches the automatic runs off. Files already copied are kept; collect carries on from where it stopped. */
+function stopAutomatic() {
+  ScriptApp.getProjectTriggers()
+    .filter(t => t.getHandlerFunction() === 'autoCollectStep')
+    .forEach(t => ScriptApp.deleteTrigger(t));
 }
 
 /** Start both over from CONFIG.from (files already copied are kept and not copied again). */
 function resetAll() {
   const props = PropertiesService.getScriptProperties();
-  ['preview_week', 'preview_week_msgs', 'preview_subjects', 'collect_week', 'collect_week_msgs']
+  ['preview_week', 'preview_week_msgs', 'preview_subjects', 'collect_week', 'collect_week_msgs', 'auto_runs']
     .forEach(k => props.deleteProperty(k));
 }
 
