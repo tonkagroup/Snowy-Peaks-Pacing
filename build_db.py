@@ -269,9 +269,11 @@ def add_final_exports(db, src, until=None):
                     if not db.execute('SELECT 1 FROM snap WHERE as_of=? AND season=? LIMIT 1', (got, season_of(r[1]))).fetchone()]
         state = {}
         for season in sorted({season_of(r[1]) for r in out_rows if season_of(r[1])}):
-            for stay, st, n_, r_ in db.execute('''SELECT stay_date, site_type, sum(nights), sum(revenue) FROM snap s
-                    WHERE season=? AND as_of = (SELECT max(as_of) FROM snap
-                    WHERE season=s.season AND stay_date=s.stay_date AND site_type=s.site_type AND as_of<?) GROUP BY 1,2''', (season, got)):
+            for stay, st, n_, r_ in db.execute('''SELECT s.stay_date, s.site_type, sum(s.nights), sum(s.revenue)
+                    FROM snap s JOIN (SELECT stay_date, site_type, max(as_of) AS m FROM snap WHERE season=? AND as_of<?
+                                      GROUP BY 1, 2) x
+                      ON s.season=? AND s.stay_date=x.stay_date AND s.site_type=x.site_type AND s.as_of=x.m
+                    GROUP BY 1, 2''', (season, got, season)):
                 state[(stay, st)] = (n_, r_)
         n = insert(db, out_rows, f, state)
         log(db, f, 'ok', n, f'final numbers, as a report dated {got}')
