@@ -13,7 +13,7 @@ figure before it goes on a page, mark anything estimated.
   Check `tests/check_phase1.py` passes (92/92): spot report days equal their files exactly; Summer 2025 (10,452
   nights), Winter 2025-26 (15,322) and Summer 2026 (9,673) equal the one-off exports and the rent roll exactly, revenue
   equal to the exports (excluding mobile home lots and storage). Data files: `python compact.py snowy.sqlite data`
-  (not committed yet: waiting for the owner's OK to store revenue data in the private repo).
+  Committed to the private repo (owner agreed). `python export_workbook.py data snowy.sqlite out.xlsx` makes an Excel copy for the owner.
 
 ## Differences from Grizzly built in so far
 - Season ids are strings (`summer-2026`, `winter-2026-27`) looked up by date, not the calendar year.
