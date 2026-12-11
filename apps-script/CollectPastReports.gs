@@ -39,9 +39,9 @@ const LIMIT_MS_ = 4.5 * 60 * 1000;
  * shifts when a new report arrives and moves its conversation to the top). For each week, calls
  * fn(message) for every matching email sent that week. Saves its place in `key`; returns true when done.
  */
-function walkWeeks_(key, fn) {
+function walkWeeks_(key, fn, started) {
   const props = PropertiesService.getScriptProperties();
-  const started = Date.now();
+  started = started || Date.now();   // when this run began, so time spent before the walk counts too
   let weekStart = new Date(props.getProperty(key) || CONFIG.from + 'T00:00:00Z');
   const done = props.getProperty(key + '_msgs') ? JSON.parse(props.getProperty(key + '_msgs')) : {};
   const fmt = d => Utilities.formatDate(d, 'UTC', 'yyyy/MM/dd');
@@ -103,6 +103,7 @@ function preview() {
 }
 
 function collect() {
+  const started = Date.now();      // listing a full folder takes a while: it counts against the 6 minutes
   const folder = getFolder_();
   const have = new Set();
   const it = folder.getFiles();
@@ -117,7 +118,7 @@ function collect() {
       folder.createFile(a.copyBlob().setName(n));
       have.add(n); copied++;
     });
-  });
+  }, started);
   const reached = PropertiesService.getScriptProperties().getProperty('collect_week');
   if (!finished) {
     Logger.log('Not finished: copied %s file(s) this run, up to email from %s; %s in the folder. Run collect again.',
