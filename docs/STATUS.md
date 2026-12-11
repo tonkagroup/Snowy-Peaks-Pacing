@@ -53,12 +53,22 @@ figure before it goes on a page, mark anything estimated.
   - Rebuilt history still runs low where it meets the first real report: Summer 2025 -5%, Winter 2025-26 -26%
     (Sep 15-16 2025), Winter 2026-27 -15%. The page says so. Phase 7 to investigate (likely bookings missing from
     origination reports, or moved between seasons).
+- Summer 2026 rebuilt (owner asked for it before Phase 5). Cut-off reports are now imported: Campspot's 5,000-row
+  cut keeps the earliest stay dates for every site type and stops mid-day, so the stay dates before the last one
+  are complete (checked: Sep 30 2026 cut-off report = final export for May 1 - Sep 28, 9,560 vs 9,563). A cut by
+  site type (the 2025 'NEW_..._Daily_Revenue...' series) keeps only some types and is rejected (`cut_by_date`).
+  Reports dated more than 7 days after a season closed no longer change it (`after_close`): on Oct 7 2026 the
+  scheduled report dropped Standard Tent Site (the patio pull-through type appeared the same day), which had erased
+  ~100 tent nights. Result: 358 cut-off reports used, 23 files rejected; Phase 1 check 0 failures (105 PASS, incl.
+  spot days Feb 10, Jun 15, Aug 20 2026 from cut-off reports); finals unchanged; engine 452 lookups 0 mismatches.
+  Summer 2026 now has real daily figures from Jan 1 2026 (0 nights) on; only Sep 29-30 stays come from booking
+  records before Dec 11 2026. Remaining gaps: Summer 2025 Sep 11-20 2025, Summer 2026 Nov 6-9 2025.
+  - Ask owner: were the Standard Tent sites turned into the "Pull Through With Patio and Parking" sites in Oct 2026?
 - Phase 5: question box.
 - Done: Winter Electric Only sites are winter-only (owner) and are left out of summer capacity (Summer 2026 RV fill 54.0% -> 55.2%).
 - Phase 7 items already known: Summer 2024 and Winter 2024-25 have no daily reports at all (rebuild whole
   seasons from booking records; rent roll gives finals); the 4 stale days were not estimated (another report covered
-  the same season that day, so fill_stale_days skipped them: check); Summer 2026 report days Dec 19, 2025 - Dec 10, 2026 are missing (every scheduled
-  report was cut off; that is the whole Summer 2026 booking season, so rebuild it before Summer 2027 booking opens) and need rebuilding from booking records (truncated files hold accurate partial rows);
+  the same season that day, so fill_stale_days skipped them: check); Summer 2026's Dec 19, 2025 - Dec 10, 2026 gap is fixed (cut-off reports imported, see above) and need rebuilding from booking records (truncated files hold accurate partial rows);
   mobile home lots for every day; the report-timing lag at Snowy Peaks (reports arrive ~6:15am Mountain).
 
 ## Owner to-do in Campspot (before Jan 1, 2027)
