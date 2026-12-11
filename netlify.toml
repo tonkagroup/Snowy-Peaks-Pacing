@@ -1,0 +1,11 @@
+[build]
+  publish = "site"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  # The data files ship inside the functions only; they are not published as part of the website.
+  included_files = ["data/**", "seasons.json", "site_types.json", "park.json"]

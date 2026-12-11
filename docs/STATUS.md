@@ -33,7 +33,10 @@ figure before it goes on a page, mark anything estimated.
 - One-off "Daily_Revenue_and_Occupancy_by_Site_Type_-_..._retrieved_YYYYMMDD" exports count as that day's report.
 
 ## Next
-- Phase 3: hosting (new Netlify project; ANTHROPIC_API_KEY, ASK_PASSCODE). Phase 4: dashboard.
+- Phase 3, hosting: `netlify.toml`, `/api/status` (shows which settings exist, never values; season dates only with
+  the passcode) and a check page at `site/index.html`. Unlike Grizzly, no passcode set = no data served.
+  Owner steps: `docs/SETUP-NETLIFY.md`. Waiting on the owner to create the project and report the Check result.
+- Phase 4: dashboard (replaces the check page; keep the check at /status.html or similar).
 - Done: Winter Electric Only sites are winter-only (owner) and are left out of summer capacity (Summer 2026 RV fill 54.0% -> 55.2%).
 - Phase 7 items already known: Summer 2024 and Winter 2024-25 have no daily reports at all (rebuild whole
   seasons from booking records; rent roll gives finals); the 4 stale days were not estimated (another report covered

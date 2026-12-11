@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snowy Peaks Pacing</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { max-width: 40rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }
+  input, button { font: inherit; padding: .4rem .6rem; }
+  table { border-collapse: collapse; margin-top: 1rem; } td, th { padding: .25rem .75rem; text-align: left; border-bottom: 1px solid #8884; }
+  .ok { color: #1a7f37; } .no { color: #cf222e; }
+</style>
+</head>
+<body>
+<h1>Snowy Peaks Pacing</h1>
+<p>The site is live. The dashboard comes next; this page checks that the settings and the data are in place.</p>
+<form id="f"><label>Passcode <input id="p" type="password" autocomplete="current-password"></label> <button>Check</button></form>
+<div id="out" aria-live="polite"></div>
+<script type="module">
+const out = document.getElementById("out"), p = document.getElementById("p");
+p.value = localStorage.getItem("ask-passcode") || "";
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+async function check(e) {
+  e?.preventDefault();
+  out.textContent = "Checking…";
+  try {
+    const r = await fetch("/api/status", { headers: { "x-ask-passcode": p.value } });
+    const d = await r.json();
+    if (d.ok) localStorage.setItem("ask-passcode", p.value);
+    const label = { ASK_PASSCODE: "Passcode", ANTHROPIC_API_KEY: "Claude API key (question box)", INGEST_TOKEN: "Daily update token (set up later)" };
+    let h = "<table><tr><th>Setting</th><th></th></tr>" + Object.entries(d.settings).map(([k, v]) =>
+      `<tr><td>${label[k]}</td><td class="${v ? "ok" : "no"}">${v ? "set" : "not set"}</td></tr>`).join("") + "</table>";
+    if (d.ok) h += "<table><tr><th>Season</th><th>Latest report</th><th>Report days</th></tr>" + Object.values(d.seasons).map((s) =>
+      `<tr><td>${esc(s.name)}</td><td>${esc(s.latest_report)}</td><td>${s.report_days}</td></tr>`).join("") + "</table>";
+    else h = `<p class="no">${esc(d.error)}</p>` + h;
+    out.innerHTML = h;
+  } catch (err) { out.innerHTML = `<p class="no">Could not reach the site's functions: ${esc(err.message)}</p>`; }
+}
+document.getElementById("f").addEventListener("submit", check);
+</script>
+</body>
+</html>
