@@ -147,6 +147,7 @@ def main(src, out, until=None):
     step(f'importing {len(reports)} daily reports')
     # 2. import, day by day
     tall_range = {}       # as_of -> (first, last) stay date covered by that day's revenue reports
+    state = {}            # (stay date, site type) -> latest (nights, revenue), to record types a report leaves out
     last_hash = {}
     for as_of, _t, series, f, kind, rows in reports:
         if kind == 'tall' and len(rows) - 1 == ROW_LIMIT:
@@ -162,7 +163,7 @@ def main(src, out, until=None):
             ds = [x[1] for x in out_rows]
             prev = tall_range.get(as_of, (min(ds), max(ds)))
             tall_range[as_of] = (min(prev[0], min(ds)), max(prev[1], max(ds)))
-        n = insert(db, out_rows, f)
+        n = insert(db, out_rows, f, state)
         log(db, f, 'ok', n, kind if out_rows else 'empty')
 
     # indexes before the per-stay-date steps below (the table holds millions of rows)
@@ -184,14 +185,31 @@ def main(src, out, until=None):
     if other: print('UNRECOGNISED SITE TYPES (add them to site_types.json):', other)
     return db
 
-def insert(db, out_rows, f):
-    n = 0
+def insert(db, out_rows, f, state=None):
+    """Insert a report's rows. A report covers every site type for its stay dates, so a type it leaves out had
+    nothing booked: with `state` ((stay, site type) -> last nights, revenue), such a type that still showed bookings
+    gets a zero row that day instead of carrying its old value forward (e.g. Overflow after its sites were reassigned)."""
+    n, present = 0, set()
     for a, d, t, nights, rev, sites, srcfmt in out_rows:
         season = season_of(d)
         if not season or 'DO NOT USE' in t.upper() or not imported(t): continue
         cur = db.execute('INSERT OR IGNORE INTO snap VALUES(?,?,?,?,?,?,?,?,?)',
                          (a, d, season, t, classify_site(t), nights, rev, sites, f))
         n += cur.rowcount
+        present.add((d, classify_site(t)))
+    if state is not None and out_rows:
+        a, stays = out_rows[0][0], {r[1] for r in out_rows}
+        nightly_only = out_rows[0][4] is None
+        sums = {}
+        for (d, st) in present:
+            sums[(d, st)] = db.execute('SELECT sum(nights), sum(revenue) FROM snap WHERE as_of=? AND stay_date=? AND site_type=?',
+                                       (a, d, st)).fetchone()
+        for (d, st), (old_n, old_r) in list(state.items()):
+            if d in stays and (d, st) not in present and (old_n or old_r):
+                db.execute('INSERT OR IGNORE INTO snap VALUES(?,?,?,?,?,?,?,?,?)',
+                           (a, d, season_of(d), 'absent:' + st, st, 0, None if nightly_only else 0.0, 0, f))
+                state[(d, st)] = (0, 0.0)
+        state.update(sums)
     return n
 
 def decide_stale(db, src):
@@ -249,7 +267,12 @@ def add_final_exports(db, src, until=None):
     for got, f, rows in files:
         out_rows = [r for r in tall_rows(rows, got, 'export')
                     if not db.execute('SELECT 1 FROM snap WHERE as_of=? AND season=? LIMIT 1', (got, season_of(r[1]))).fetchone()]
-        n = insert(db, out_rows, f)
+        state = {}
+        for stay, st, n_, r_ in db.execute('''SELECT stay_date, site_type, sum(nights), sum(revenue) FROM snap s
+                WHERE season IN (SELECT DISTINCT season FROM snap WHERE source=?) AND as_of = (SELECT max(as_of) FROM snap
+                WHERE season=s.season AND stay_date=s.stay_date AND site_type=s.site_type AND as_of<?) GROUP BY 1,2''', (f, got)):
+            state[(stay, st)] = (n_, r_)
+        n = insert(db, out_rows, f, state)
         log(db, f, 'ok', n, f'final numbers, as a report dated {got}')
 
 def backfill_missing_stays(db, src, until=None):

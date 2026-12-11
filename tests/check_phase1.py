@@ -34,12 +34,14 @@ def by_month(d):
     return m
 
 def file_by_month(path, as_of):
+    """Sums by (season, month) of a report file, and the stay dates it covers."""
     rows = build_db.read_rows(path)
-    m = C.defaultdict(lambda: [0, 0.0])
+    m, stays = C.defaultdict(lambda: [0, 0.0]), set()
     for (_a, d, t, n, rev, _s, _f) in build_db.tall_rows(rows, as_of, 'tall'):
+        stays.add(d)
         if season_of(d) and imported(t) and 'DO NOT USE' not in t.upper():
             m[(season_of(d), d[:7])][0] += n; m[(season_of(d), d[:7])][1] += rev or 0
-    return m
+    return m, stays
 
 def spot_days(db, raw):
     files = sorted(f for f in os.listdir(raw) if build_db.STAMP.search(f))
@@ -51,9 +53,9 @@ def spot_days(db, raw):
         if cand: picks += [cand[len(cand) // 3], cand[-1]]
     for f in picks:
         as_of = build_db.STAMP.search(f).group(1)
-        want = file_by_month(os.path.join(raw, f), as_of)
+        want, stays = file_by_month(os.path.join(raw, f), as_of)
         for season in sorted({s for s, _ in want}):
-            got = by_month(books(db, season, as_of))
+            got = by_month({k: v for k, v in books(db, season, as_of).items() if k[0] in stays})
             for (s, m), (n, r) in sorted(want.items()):
                 if s != season: continue
                 g = got.get(m, [0, 0.0])
