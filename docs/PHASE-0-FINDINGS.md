@@ -9,7 +9,7 @@ Dec 11, 2026. Full per-file list: `docs/phase0/files.csv`; generated report: `do
 | Report (file name) | Kind | Report days | Stay dates | Notes |
 |---|---|---|---|---|
 | Occupancy_by_Site_Type_Snowy_peaks_full_summer (.xlsx) | wide, nights only | 2025-05-03 to 2025-12-09 | 2025-05-02 to 2025-09-29 (to 11-17 from Sep 6) | Grizzly's wide layout; includes mobile home lots. Missing day 2025-09-12 |
-| Snowy_Peaks_Daily_Revenue_and_Occupancy_by_Site_Type_full_year_2025 | by site type | 2025-05-30 to 2025-06-11 | 2025-05-14 to 2025-10-14 | |
+| Snowy_Peaks_Daily_Revenue_and_Occupancy_by_Site_Type_full_year_2025 | by site type | 2025-05-30 to 2025-06-11 | 2025-05-14 to 2025-10-14 | **Grizzly's data** (Park Name: Yellowstone Grizzly RV Park), found in Phase 1; rejected by the importer |
 | NEW_Snowy_Peaks_Daily_Revenue_and_Occupancy_Repo | by site type | 2025-06-12 to 2025-09-15 | 2025-06-09 to 2025-10-14; to 2026-12-30 from Sep 6 | last 10 files truncated |
 | Snowy_Peaks_2025_through_winter_2026 | by site type | 2025-09-16 to 2026-09-10 | 2025-09-14 to 2026-04-29 | clean; identical files after the season are normal |
 | Snowy_Peaks_Full_Year_2026 | by site type | 2025-09-15 to 2026-12-11 | 2026-01-01 to 2026-09-29 | **358 of 453 truncated** (from 2025-12-19) |

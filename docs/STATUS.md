@@ -10,8 +10,10 @@ figure before it goes on a page, mark anything estimated.
   `docs/phase0/` (per-file inventory). Tools: `inventory.py`, `rent_roll_totals.py`, `apps-script/CollectPastReports.gs`.
 - **Phase 1, importer**: `build_db.py`, `cancels.py`, `early_history.py`, `compact.py`, with `park.json`,
   `seasons.json` (summer May 1-Sep 30, winter Oct 1-Apr 30) and `site_types.json` (one list for Python and JS).
-  Check: `tests/check_phase1.py` (spot report days equal their files; completed seasons equal the one-off exports
-  and the rent roll). Status of the check is in the latest commit message.
+  Check `tests/check_phase1.py` passes (92/92): spot report days equal their files exactly; Summer 2025 (10,452
+  nights), Winter 2025-26 (15,322) and Summer 2026 (9,673) equal the one-off exports and the rent roll exactly, revenue
+  equal to the exports (excluding mobile home lots and storage). Data files: `python compact.py snowy.sqlite data`
+  (not committed yet: waiting for the owner's OK to store revenue data in the private repo).
 
 ## Differences from Grizzly built in so far
 - Season ids are strings (`summer-2026`, `winter-2026-27`) looked up by date, not the calendar year.
@@ -25,7 +27,9 @@ figure before it goes on a page, mark anything estimated.
 
 ## Next
 - Phase 2: engine + tests (`site/js/pacing-core.mjs` etc.) with string season ids and `site_types.json` groups.
-- Phase 7 items already known: Summer 2026 report days Dec 19, 2025 - Dec 10, 2026 are missing (every scheduled
+- Phase 7 items already known: Summer 2024 and Winter 2024-25 have no daily reports at all (rebuild whole
+  seasons from booking records; rent roll gives finals); the 4 stale days were not estimated (another report covered
+  the same season that day, so fill_stale_days skipped them: check); Summer 2026 report days Dec 19, 2025 - Dec 10, 2026 are missing (every scheduled
   report was cut off) and need rebuilding from booking records (truncated files hold accurate partial rows);
   mobile home lots for every day; the report-timing lag at Snowy Peaks (reports arrive ~6:15am Mountain).
 
