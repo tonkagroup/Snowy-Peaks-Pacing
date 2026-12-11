@@ -35,7 +35,7 @@ figure before it goes on a page, mark anything estimated.
 ## Next
 - Phase 3, hosting: `netlify.toml`, `/api/status` (shows which settings exist, never values; season dates only with
   the passcode) and a check page at `site/index.html`. Unlike Grizzly, no passcode set = no data served.
-  Owner steps: `docs/SETUP-NETLIFY.md`. Waiting on the owner to create the project and report the Check result.
+  Owner steps: `docs/SETUP-NETLIFY.md`. Done Dec 11 2026: owner created the Netlify project, set ASK_PASSCODE and ANTHROPIC_API_KEY (Production only, Snowy Peaks workspace key); check page shows both set and all four seasons (latest report 2026-12-11).
 - Phase 4: dashboard (replaces the check page; keep the check at /status.html or similar).
 - Done: Winter Electric Only sites are winter-only (owner) and are left out of summer capacity (Summer 2026 RV fill 54.0% -> 55.2%).
 - Phase 7 items already known: Summer 2024 and Winter 2024-25 have no daily reports at all (rebuild whole
