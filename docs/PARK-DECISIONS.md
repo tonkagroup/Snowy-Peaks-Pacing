@@ -1,0 +1,26 @@
+# Snowy Peaks: decisions (playbook "Decisions to make for the new park")
+
+| Question | Answer | Source |
+|---|---|---|
+| Park | Snowy Peaks RV Park, Buena Vista, CO | rent roll |
+| Reservation system | Campspot (same as Grizzly) | rent roll |
+| Seasons | Summer May 1 - Sep 30; Winter Oct 1 - Apr 30 (crosses the new year) | owner |
+| Guest mix | Winter: almost all 7-month or monthly stays. Summer: ~60% nightly, rest monthly | owner; rent roll shows nightly = ~57% of summer revenue, ~39% of summer nights |
+| Booking window | Reservations open around Jan 1 for the coming season | owner (to confirm which season) |
+| Other inventory | Lodging, plus mobile homes the park owns and rents out | owner |
+| Revenue measure | Reservation Charges (proposed, as at Grizzly) | to confirm |
+
+Site types in the rent roll, proposed grouping:
+- **RV Site**: every Pull-Through / Pull-Thru / Back-In variant, Overflow, Winter Electric Only (winter-only types)
+- **Mobile Home Lot**: Standard Double Wide Mobile Home Lot (6 sites)
+- **Lodging**: Room with 2 Queen Beds, Deluxe RV Sleeps 4, Deluxe RV Sleeps 5, Luxury RV Sleeps 6
+- **Tent**: Standard Tent Site, Primitive Tent Site
+- **RV Storage**: excluded from nights, revenue and fill
+
+## Differences from Grizzly that change the build
+1. Two seasons a year, and winter spans two calendar years. Grizzly keys every season by the calendar year of
+   the stay date (`int(d[:4])` in the importer, engine and daily update); Snowy Peaks needs season keys such as
+   `2026-summer` and `2026-27-winter` throughout.
+2. Monthly guests are most of winter and ~40% of summer nights. The daily occupancy-by-site-type report does
+   not say how long each stay is, so a nightly vs monthly split needs the origination report.
+3. Winter 2023-24 and Winter 2026-27 are partial in the rent roll; the next rent roll should cover full seasons.
