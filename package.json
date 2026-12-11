@@ -1,0 +1,13 @@
+{
+  "name": "snowy-peaks-pacing",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/check_engine.mjs tests/cases.json"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.7.0",
+    "@netlify/blobs": "11.1.7",
+    "exceljs": "4.4.0"
+  }
+}

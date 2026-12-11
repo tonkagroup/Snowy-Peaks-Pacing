@@ -15,6 +15,13 @@ figure before it goes on a page, mark anything estimated.
   equal to the exports (excluding mobile home lots and storage). Data files: `python compact.py snowy.sqlite data`
   Committed to the private repo (owner agreed). `python export_workbook.py data snowy.sqlite out.xlsx` makes an Excel copy for the owner.
 
+- **Phase 2, engine**: `site/js/pacing-core.mjs` (shared by dashboard and question box), loader
+  `netlify/functions/lib/pacing.mjs`. Season ids are strings; site types and groups come from `site_types.json`
+  (`site_groups` filter, `group_by: "site_group"`); `previousSeason` and `samePoint` compare summer with summer and
+  winter with winter. Cancellation buckets no longer carry Grizzly's fee labels. Check: `npm test` = 452 random
+  lookups from SQLite (`tests/make_cases.py`, latest value on or before any calendar day) plus breakdowns, curves and
+  90 cancellation counts: 0 mismatches (a deliberately broken engine fails 432).
+
 ## Differences from Grizzly built in so far
 - Season ids are strings (`summer-2026`, `winter-2026-27`) looked up by date, not the calendar year.
 - Files for another park are rejected (13 Grizzly files were in Snowy Peaks' mailbox).
@@ -26,7 +33,8 @@ figure before it goes on a page, mark anything estimated.
 - One-off "Daily_Revenue_and_Occupancy_by_Site_Type_-_..._retrieved_YYYYMMDD" exports count as that day's report.
 
 ## Next
-- Phase 2: engine + tests (`site/js/pacing-core.mjs` etc.) with string season ids and `site_types.json` groups.
+- Phase 3: hosting (new Netlify project; ANTHROPIC_API_KEY, ASK_PASSCODE). Phase 4: dashboard.
+- Open question: Winter Electric Only sites count as available in summer reports, lowering summer RV fill %.
 - Phase 7 items already known: Summer 2024 and Winter 2024-25 have no daily reports at all (rebuild whole
   seasons from booking records; rent roll gives finals); the 4 stale days were not estimated (another report covered
   the same season that day, so fill_stale_days skipped them: check); Summer 2026 report days Dec 19, 2025 - Dec 10, 2026 are missing (every scheduled
