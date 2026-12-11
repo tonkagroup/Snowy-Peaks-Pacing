@@ -4,40 +4,66 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Snowy Peaks Pacing</title>
-<style>
-  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
-  body { max-width: 40rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }
-  input, button { font: inherit; padding: .4rem .6rem; }
-  table { border-collapse: collapse; margin-top: 1rem; } td, th { padding: .25rem .75rem; text-align: left; border-bottom: 1px solid #8884; }
-  .ok { color: #1a7f37; } .no { color: #cf222e; }
-</style>
+<link rel="stylesheet" href="/css/dashboard.css">
 </head>
 <body>
-<h1>Snowy Peaks Pacing</h1>
-<p>The site is live. The dashboard comes next; this page checks that the settings and the data are in place.</p>
-<form id="f"><label>Passcode <input id="p" type="password" autocomplete="current-password"></label> <button>Check</button></form>
-<div id="out" aria-live="polite"></div>
-<script type="module">
-const out = document.getElementById("out"), p = document.getElementById("p");
-p.value = localStorage.getItem("ask-passcode") || "";
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-async function check(e) {
-  e?.preventDefault();
-  out.textContent = "Checking…";
-  try {
-    const r = await fetch("/api/status", { headers: { "x-ask-passcode": p.value } });
-    const d = await r.json();
-    if (d.ok) localStorage.setItem("ask-passcode", p.value);
-    const label = { ASK_PASSCODE: "Passcode", ANTHROPIC_API_KEY: "Claude API key (question box)", INGEST_TOKEN: "Daily update token (set up later)" };
-    let h = "<table><tr><th>Setting</th><th></th></tr>" + Object.entries(d.settings).map(([k, v]) =>
-      `<tr><td>${label[k]}</td><td class="${v ? "ok" : "no"}">${v ? "set" : "not set"}</td></tr>`).join("") + "</table>";
-    if (d.ok) h += "<table><tr><th>Season</th><th>Latest report</th><th>Report days</th></tr>" + Object.values(d.seasons).map((s) =>
-      `<tr><td>${esc(s.name)}</td><td>${esc(s.latest_report)}</td><td>${s.report_days}</td></tr>`).join("") + "</table>";
-    else h = `<p class="no">${esc(d.error)}</p>` + h;
-    out.innerHTML = h;
-  } catch (err) { out.innerHTML = `<p class="no">Could not reach the site's functions: ${esc(err.message)}</p>`; }
-}
-document.getElementById("f").addEventListener("submit", check);
-</script>
+<main>
+  <nav class="tabs"><a href="/" aria-current="page">Dashboard</a><a href="/status.html">Data check</a></nav>
+  <header class="head">
+    <h1>Booking pace · Snowy Peaks RV Park</h1>
+    <p class="sub" id="subtitle">Loading…</p>
+  </header>
+
+  <section class="filters" aria-label="Filters">
+    <label>Season <select id="f-season"></select></label>
+    <label>vs <select id="f-compare"></select></label>
+    <label>As of <input type="date" id="f-asof"></label>
+    <div class="group" role="group" aria-label="Months" id="f-months"></div>
+    <label>Sites <select id="f-types"></select></label>
+    <div class="group seg" role="group" aria-label="Measure" id="f-metric"></div>
+  </section>
+
+  <section class="warn" id="warnings" aria-live="polite"></section>
+
+  <section class="kpis" id="kpis" aria-live="polite"></section>
+
+  <section class="momentum" aria-label="Booking momentum">
+    <div class="card-head"><h2>Booking momentum</h2><p class="note" id="momentum-note"></p></div>
+    <div class="kpis" id="momentum"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Pace by month</h2><p class="note" id="month-note"></p></div>
+    <div class="legend" id="month-legend"></div>
+    <div class="chart" id="chart-month"></div>
+    <details><summary>Show as table</summary><div id="table-month"></div></details>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Booking curve</h2><p class="note">Total on the books for the selected months across each booking cycle. Earlier seasons are shifted onto this season's calendar.</p></div>
+    <div class="legend" id="curve-legend"></div>
+    <div class="chart" id="chart-curve"></div>
+    <p class="note" id="curve-note"></p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>By stay date</h2><p class="note">Each night of the season. Compares the same calendar date, so weekdays shift by a day between years.</p></div>
+    <div class="legend" id="stay-legend"></div>
+    <div class="chart" id="chart-stay"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>By site type</h2><p class="note">Selected months. The Sites filter does not apply here.</p></div>
+    <div id="table-types"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Cancellations by arrival month</h2><p class="note">Cancelled sites made by the as-of date. Booking errors (cancelled within a day of booking) excluded.</p></div>
+    <div id="table-cancels"></div>
+  </section>
+  <p class="note">Not included: mobile home lots (to be rebuilt from booking records), RV storage and add-ons. Revenue is Campspot site revenue (deposits and other charges excluded).</p>
+</main>
+<div class="tooltip" id="tooltip" role="status" hidden></div>
+<script type="module" src="/js/dashboard.mjs"></script>
 </body>
 </html>

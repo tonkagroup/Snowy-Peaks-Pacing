@@ -3,7 +3,8 @@
 Usage: python compact.py snowy.sqlite out_dir/
 Writes out_dir/season_<season id>.json (e.g. season_winter-2025-26.json):
   {"season", "name", "as_of_dates": [...], "sites": {type: {stay_date: capacity}},
-   "series": {type: {stay_date: [[as_of_index, nights, revenue_cents_or_null], ...]}}}
+   "series": {type: {stay_date: [[as_of_index, nights, revenue_cents_or_null], ...]}},
+   "estimated": {...} (rebuilt days), "gaps": [[last report, next report], ...] (no usable report in between)}
 Value on any report day = the last entry at or before that day's index.
 """
 import hashlib, json, os, sqlite3, sys
@@ -36,10 +37,32 @@ def main(db_path, out_dir):
             if days:
                 # single report days estimated because Campspot re-sent the previous day's report unchanged
                 out.setdefault('estimated', {})['days'] = days
+        # after a season closes its books barely move, so a pause in reports then is not a gap
+        gaps = [g for g in report_gaps(db, season) if not cfg.get('close') or g[0] <= cfg['close']]
+        if gaps:
+            # stretches with no usable report (none received, or cut off at the row limit): the books shown
+            # there are the last report's, carried forward, until rebuilt from booking records
+            out['gaps'] = gaps
         path = os.path.join(out_dir, f'season_{season}.json')
         with open(path, 'w') as f: json.dump(out, f, separators=(',', ':'))
         print(path, round(os.path.getsize(path) / 1e6, 2), 'MB')
     export_cancels(db, out_dir)
+
+REAL = "source NOT LIKE 'rebuilt%' AND source NOT LIKE 'estimated%'"
+
+def report_gaps(db, season, min_missing=2):
+    """[[last report day, next report day], ...] wherever at least `min_missing` days in a row had no real report
+    covering most of the season's stay dates. Only from the first such report on (earlier days are rebuilt)."""
+    import datetime as dt
+    n_stays = db.execute('SELECT count(DISTINCT stay_date) FROM snap WHERE season=?', (season,)).fetchone()[0]
+    real = [d for (d,) in db.execute(f'''SELECT as_of FROM snap WHERE season=? AND {REAL}
+                                         GROUP BY as_of HAVING count(DISTINCT stay_date) * 2 >= ? ORDER BY 1''',
+                                      (season, n_stays))]
+    out = []
+    for a, b in zip(real, real[1:]):
+        if (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days > min_missing:
+            out.append([a, b])
+    return out
 
 CANCEL_COLS = ['arrival', 'departure', 'season', 'site_type', 'nights', 'cancel_date', 'booking_date',
                'days_before_arrival', 'fee', 'charges', 'kind', 'booking_error', 'reservation', 'key']

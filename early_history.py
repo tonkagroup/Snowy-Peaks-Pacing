@@ -11,6 +11,7 @@ reports for its whole booking cycle):
 import csv
 import datetime as dt
 import os
+import re
 
 import cancels as cancel_import
 from park_config import imported, park
@@ -41,11 +42,20 @@ def read_originations(src, classify_site, parse_date, until=None):
     """Every booked site in the origination reports, de-duplicated across overlapping reports.
     Guest names and staff names are not kept. Only types read from daily reports (site_types.json import=true),
     only this park, and (with until) only bookings made before that report date."""
-    seen, items = set(), []
-    for f in sorted(x for x in os.listdir(src) if is_origination_file(x)):
+    # A reservation appears in every report made while it existed, with the dates, sites and status it had then.
+    # Take each confirmation only from the newest report holding it, so an edited stay (new dates or site)
+    # or a later cancellation is not counted once per version.
+    seen, items, owned = set(), [], set()
+    files = sorted((x for x in os.listdir(src) if is_origination_file(x)),
+                   key=lambda x: (_report_date(x), os.path.getsize(os.path.join(src, x))), reverse=True)
+    for f in files:
+        in_file = set()
         for r in csv.DictReader(open(os.path.join(src, f), encoding='utf-8-sig', errors='replace')):
             if 'Confirmation' not in r or not r['Confirmation']:
                 continue
+            if r['Confirmation'].strip() in owned:
+                continue
+            in_file.add(r['Confirmation'].strip())
             if _get(r, 'park') and park()['park_match'] not in _get(r, 'park'):
                 continue
             raw = _get(r, 'type')
@@ -59,7 +69,18 @@ def read_originations(src, classify_site, parse_date, until=None):
             seen.add(k)
             items.append({'orig': orig, 'cancelled': r['Reservation Status'] == 'CANCELLED',
                           'conf': conf, 'site': site, 'arr': a, 'dep': dep, 'type': classify_site(raw)})
+        owned |= in_file
     return items
+
+
+def _report_date(name):
+    """The day a report was made, from its file name: scheduled '..._2026-12-11T0611.csv' or one-off
+    '..._231201-261211_...' (the second date is the day it was pulled)."""
+    m = re.search(r'_(\d{4}-\d{2}-\d{2})T\d{4}', name)
+    if m: return m.group(1)
+    m = re.search(r'_\d{6}-(\d{2})(\d{2})(\d{2})_', name)
+    return f'20{m.group(1)}-{m.group(2)}-{m.group(3)}' if m else ''
+
 
 
 def season_events(items, cancel_date, stays):
