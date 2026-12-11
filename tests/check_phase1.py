@@ -37,8 +37,10 @@ def file_by_month(path, as_of):
     """Sums by (season, month) of a report file, and the stay dates it covers."""
     rows = build_db.read_rows(path)
     m, stays = C.defaultdict(lambda: [0, 0.0]), set()
-    tall = build_db.tall_rows(rows, as_of, 'tall')
-    if len(rows) - 1 == build_db.ROW_LIMIT:      # cut off: its last stay date is incomplete and not imported
+    # what the importer takes from the file: nothing for seasons closed over a week earlier; for a cut-off file,
+    # the stay dates before its incomplete last day
+    tall = [r for r in build_db.tall_rows(rows, as_of, 'tall') if not build_db.after_close(as_of, r[1])]
+    if len(rows) - 1 == build_db.ROW_LIMIT and tall:
         last = max(r[1] for r in tall); tall = [r for r in tall if r[1] < last]
     for (_a, d, t, n, rev, _s, _f) in tall:
         stays.add(d)

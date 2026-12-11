@@ -21,7 +21,7 @@ warnings.filterwarnings('ignore')
 import openpyxl
 import cancels as cancel_import
 import early_history
-from park_config import classify_site, imported, park, season_of, seasons
+from park_config import classify_site, imported, park, season_of, seasons, site_type_names
 
 def parse_date(s):
     s = str(s).strip()[:10] if '-' in str(s) else str(s).strip().split(' ')[0]
@@ -90,6 +90,24 @@ def wide_rows(rows, as_of, covered):
                 out.append((as_of, d, r[it].strip(), int(num(v)), None, int(num(r[ia])), 'wide'))
     return out
 
+SETTLED_DAYS = 7    # a season's books are final this many days after it closes
+
+def after_close(as_of, stay):
+    """True for a report dated more than SETTLED_DAYS after the stay's season closed. Such reports do not change
+    the season: its final numbers come from the one-off export. (On Oct 7 2026 the scheduled report dropped the
+    Standard Tent Site type for good, which would otherwise erase a closed season's tent nights.)"""
+    sid = season_of(stay)
+    if not sid: return False
+    close = dt.date.fromisoformat(seasons()[sid]['close'])
+    return dt.date.fromisoformat(as_of) > close + dt.timedelta(days=SETTLED_DAYS)
+
+def cut_by_date(out_rows):
+    """A cut-off report is usable only if Campspot cut it by date (every site type kept up to the cut). One cut by
+    site type keeps only the first types in its sort order: it has far fewer site types than the park."""
+    n_types = len({classify_site(r[2]) for r in out_rows})
+    park_types = [t for t in site_type_names() if imported(t)]
+    return n_types >= 0.75 * len(park_types)
+
 _T0 = time.time()
 def step(msg):
     print(f'[{time.time() - _T0:6.0f}s] {msg}', flush=True)
@@ -151,7 +169,10 @@ def main(src, out, until=None):
     last_hash = {}
     for as_of, _t, series, f, kind, rows in reports:
         out_rows = tall_rows(rows, as_of, 'tall') if kind == 'tall' else wide_rows(rows, as_of, tall_range.get(as_of))
+        out_rows = [r for r in out_rows if not after_close(r[0], r[1])]
         cut = kind == 'tall' and len(rows) - 1 == ROW_LIMIT
+        if cut and out_rows and not cut_by_date(out_rows):
+            log(db, f, 'rejected', len(rows) - 1, f'cut off at the {ROW_LIMIT}-row export limit, keeping only some site types'); continue
         if cut and out_rows:
             # Campspot keeps the earliest stay dates (every site type) and stops mid-way through one day: keep the
             # stay dates before that day (checked: the Sep 30 2026 cut-off report equals the final export there)
