@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snowy Peaks Pacing · Ask</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1d2320; --muted: #66706a; --line: #dfe2dd;
+    --accent: #2f6b4f; --accent-ink: #ffffff; --you: #e8efe9; --err: #a33a2b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141816; --panel: #1c211e; --ink: #e7ebe8; --muted: #9aa49e; --line: #2e3531;
+      --accent: #6fb48f; --accent-ink: #0f1311; --you: #24302a; --err: #e48a7c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 140px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 16px; }
+  .tabs a { color: var(--muted); text-decoration: none; padding: 6px 12px; border-radius: 8px; font-size: 14px; }
+  .tabs a[aria-current] { color: var(--ink); background: var(--panel); border: 1px solid var(--line); }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .examples button { background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
+  .examples button:hover { border-color: var(--accent); }
+  .msg { padding: 12px 14px; border-radius: 10px; margin: 10px 0; overflow-x: auto; }
+  .you { background: var(--you); }
+  .bot { background: var(--panel); border: 1px solid var(--line); }
+  .bot p { margin: 0 0 8px; } .bot p:last-child { margin-bottom: 0; }
+  .lookups { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .err { color: var(--err); }
+  table { border-collapse: collapse; margin: 8px 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { border-bottom: 1px solid var(--line); padding: 4px 10px; text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  form { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); }
+  .bar { max-width: 760px; margin: 0 auto; padding: 12px 16px; display: flex; gap: 8px; }
+  textarea { flex: 1; resize: none; height: 48px; padding: 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); font: inherit; }
+  .bar button { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 10px; padding: 0 18px; font: inherit; cursor: pointer; }
+  .bar button:disabled { opacity: .5; cursor: default; }
+  .new { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; font-size: 14px; padding: 0; }
+</style>
+</head>
+<body>
+<main>
+  <nav class="tabs"><a href="/">Dashboard</a><a href="/ask.html" aria-current="page">Ask a question</a><a href="/status.html">Data check</a></nav>
+  <h1>Ask a question</h1>
+  <p class="sub">Ask about bookings, revenue and cancellations for any season, date range or site type at Snowy Peaks.
+    Every number comes from the daily Campspot reports. <button class="new" id="reset" type="button">New conversation</button></p>
+  <div class="examples" id="examples">
+    <button type="button">How is this winter pacing against last winter at this point, by month?</button>
+    <button type="button">How did RV sites book for July 1–5 in Summer 2025 and Summer 2026?</button>
+    <button type="button">How many Summer 2026 cancellations happened within 7 days of arrival?</button>
+    <button type="button">What was the average rate by site group in August 2026 compared with August 2025?</button>
+  </div>
+  <div id="log"></div>
+</main>
+<form id="form">
+  <div class="bar">
+    <textarea id="q" placeholder="Ask a question…" aria-label="Question"></textarea>
+    <button id="send">Ask</button>
+  </div>
+</form>
+<script>
+const log = document.getElementById("log"), q = document.getElementById("q"), send = document.getElementById("send");
+let history = [];
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+                set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+function passcode(force) {
+  let p = force ? null : store.get("askPasscode");
+  if (!p) { p = prompt("Passcode for the question box:") || ""; store.set("askPasscode", p); }
+  return p;
+}
+
+function esc(s) { return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+function inline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`(.+?)`/g, "<code>$1</code>"); }
+// Small markdown renderer: paragraphs, bullet lists, tables, bold.
+function md(text) {
+  const out = [], lines = text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (/^\s*\|/.test(l) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])) {
+      const cells = (r) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      let h = "<table><thead><tr>" + cells(l).map((c) => `<th>${inline(c)}</th>`).join("") + "</tr></thead><tbody>";
+      i += 2;
+      while (i < lines.length && /^\s*\|/.test(lines[i])) { h += "<tr>" + cells(lines[i]).map((c) => `<td>${inline(c)}</td>`).join("") + "</tr>"; i++; }
+      out.push(h + "</tbody></table>"); i--;
+    } else if (/^\s*[-*] /.test(l)) {
+      let h = "<ul>";
+      while (i < lines.length && /^\s*[-*] /.test(lines[i])) { h += `<li>${inline(lines[i].replace(/^\s*[-*] /, ""))}</li>`; i++; }
+      out.push(h + "</ul>"); i--;
+    } else if (/^#{1,4} /.test(l)) out.push(`<p><strong>${inline(l.replace(/^#+ /, ""))}</strong></p>`);
+    else if (l.trim()) out.push(`<p>${inline(l)}</p>`);
+  }
+  return out.join("");
+}
+
+function add(cls, html) { const d = document.createElement("div"); d.className = "msg " + cls; d.innerHTML = html; log.appendChild(d); d.scrollIntoView({ block: "end" }); return d; }
+
+async function ask(question) {
+  add("you", esc(question));
+  const bot = add("bot", "<span class='lookups'>Thinking…</span>");
+  const looked = [];
+  history.push({ role: "user", content: question });
+  send.disabled = true;
+  try {
+    for (let step = 0; ; step++) {
+      const r = await fetch("/api/ask", { method: "POST",
+        headers: { "content-type": "application/json", "x-ask-passcode": passcode() },
+        body: JSON.stringify({ messages: history, step }) });
+      const data = await r.json().catch(() => ({ error: `Error ${r.status}` }));
+      if (r.status === 401) { passcode(true); throw new Error("Wrong passcode — try again."); }
+      if (data.error) throw new Error(data.error);
+      history = data.messages;
+      for (const l of data.lookups || []) looked.push(describe(l));
+      if (data.done) {
+        bot.innerHTML = md(data.answer) + (looked.length ? `<div class="lookups">Looked up: ${esc(looked.join("; "))}</div>` : "");
+        break;
+      }
+      bot.innerHTML = `<span class="lookups">Looking up: ${esc(looked.join("; ") || "…")}</span>`;
+    }
+  } catch (e) {
+    history = history.filter((m, i) => !(i === history.length - 1 && m.role === "user" && m.content === question));
+    bot.innerHTML = `<span class="err">${esc(e.message)}</span>`;
+  } finally { send.disabled = false; bot.scrollIntoView({ block: "end" }); }
+}
+
+function describe({ tool, input }) {
+  const sites = [...(input.site_groups || []), ...(input.site_types || [])];
+  if (tool === "booked_nights") return `${input.season} stays ${input.stay_from}–${input.stay_to}${input.as_of ? " as of " + input.as_of : ""}${sites.length ? " (" + sites.join(", ") + ")" : ""}`;
+  if (tool === "same_point_last_year") return `same point last year for ${input.season}`;
+  if (tool === "cancellations") return `${input.season} cancellations${input.as_of ? " as of " + input.as_of : ""}`;
+  return "season info";
+}
+
+document.getElementById("form").addEventListener("submit", (e) => { e.preventDefault(); const v = q.value.trim(); if (v && !send.disabled) { q.value = ""; ask(v); } });
+q.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); document.getElementById("form").requestSubmit(); } });
+document.getElementById("examples").addEventListener("click", (e) => { if (e.target.tagName === "BUTTON" && !send.disabled) ask(e.target.textContent); });
+document.getElementById("reset").addEventListener("click", () => { history = []; log.innerHTML = ""; });
+</script>
+</body>
+</html>

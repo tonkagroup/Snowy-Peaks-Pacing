@@ -64,7 +64,16 @@ figure before it goes on a page, mark anything estimated.
   Summer 2026 now has real daily figures from Jan 1 2026 (0 nights) on; only Sep 29-30 stays come from booking
   records before Dec 11 2026. Remaining gaps: Summer 2025 Sep 11-20 2025, Summer 2026 Nov 6-9 2025.
   - Ask owner: were the Standard Tent sites turned into the "Pull Through With Patio and Parking" sites in Oct 2026?
-- Phase 5: question box.
+- Phase 5, question box: `netlify/functions/ask.mjs` + `site/ask.html` (Grizzly's plumbing: browser holds the
+  conversation, one Claude request per call, Claude Opus 5.5 at low effort, server-side refusal fallback
+  `fallbacks: "default"`, strict tools, thinking passed back unchanged). Snowy changes: tools take season ids (enum
+  from the data), site types and site groups; new `same_point_last_year` tool; no projection tool until Phase 8;
+  system prompt with the park's seasons and rules; passcode required (none set = closed); browser may send only
+  user/assistant turns (max 200, 2 MB). Engine `info()` now states Snowy's estimate caveat and report gaps.
+  Check: `tests/ask_loop.mjs` (stand-in API, no cost) 16/16, also run on the esbuild bundle; page checked in a
+  browser. Live check is the owner asking a question on the site (needs ANTHROPIC_API_KEY, already set).
+- Phase 6: daily update. Ingest must keep `gaps`, apply absent-type-as-zero, both origination layouts, cut-off
+  reports (keep complete stay dates; reject type-cut), and the 7-day settle rule after a season closes.
 - Done: Winter Electric Only sites are winter-only (owner) and are left out of summer capacity (Summer 2026 RV fill 54.0% -> 55.2%).
 - Phase 7 items already known: Summer 2024 and Winter 2024-25 have no daily reports at all (rebuild whole
   seasons from booking records; rent roll gives finals); the 4 stale days were not estimated (another report covered
