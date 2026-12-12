@@ -97,10 +97,24 @@ figure before it goes on a page, mark anything estimated.
   Likely a fixed date range ending ~Sep 2; owner to check the report settings. Nov 1 - Dec 11 really had no
   cancellations. The dataset's cancellations are complete to Dec 11 from the one-off export.
 - Done: Winter Electric Only sites are winter-only (owner) and are left out of summer capacity (Summer 2026 RV fill 54.0% -> 55.2%).
-- Phase 7 items already known: Summer 2024 and Winter 2024-25 have no daily reports at all (rebuild whole
-  seasons from booking records; rent roll gives finals); the 4 stale days were not estimated (another report covered
-  the same season that day, so fill_stale_days skipped them: check); Summer 2026's Dec 19, 2025 - Dec 10, 2026 gap is fixed (cut-off reports imported, see above) and need rebuilding from booking records (truncated files hold accurate partial rows);
-  mobile home lots for every day; the report-timing lag at Snowy Peaks (reports arrive ~6:15am Mountain).
+- Phase 7, estimated history (done 2026-12-12). Cause of the low rebuild: origination records hold only each
+  booking's final version, so stays later shortened (winter guests leaving early), moved, or cancelled without a
+  cancel record are missing or short on earlier days. `early_history.py` now corrects the plain rebuild:
+  - Winter: each stay date is scaled, per site type, to its first real report (est = plain x real/plain on that
+    report day; stay-level fallback when a type had no plain nights).
+  - Summer: plain x the real/rebuilt ratio by days ahead (`LEAD_EDGES`), measured on the other summers' real
+    reports (buckets with 500 or fewer rebuilt nights use 1.0). Ratios run 1.00 -> about 1.10.
+  - Cancellations from the cancels table with no booking record are added (on the books from booking to cancel).
+  Check `tests/check_history.py` (production code; rebuild as if reports started later, compare with the real
+  reports): Summer 2025 from Jul 1 2025 avg -0.5% (plain -5.1%); Summer 2026 from Feb 15 2026 +0.7%; Winter 2026-27
+  from Oct 20 2026 +0.5% (plain -6.2%), from Nov 15 -3.0%; Winter 2025-26 from Dec 1 2025 -7.2% (plain -17.8%, worst
+  -13.9%), from Jan 15 2026 -8.4% (worst -17.2%). Phase 1 check 0 failures, finals unchanged; npm test passes;
+  ingest replays at 2026-11-01 and 2026-12-04 identical. Examples: Winter 2025-26 on Sep 1 2025 6,040 -> 7,328;
+  Summer 2025 on May 1 2025 6,883 -> 7,304. seasons.json revision 2 for the four seasons, so the live site replaces
+  its stored copies and keeps daily days added since (checked with a stored copy plus a Dec 12 day).
+  Still open: Winter 2025-26 rebuilt days run about 8% low (worst 17%); Summer 2024 and Winter 2024-25 not built (no
+  daily reports; rent roll gives finals); report gaps Summer 2025 Sep 11-20 2025 and Summer 2026 Nov 6-9 2025 not
+  filled; mobile home lots not rebuilt.
 
 ## Owner to-do in Campspot (before Jan 1, 2027)
 1. New daily report "Summer 2027": Daily Revenue and Occupancy by Site Type, stays May 1 - Sep 30, 2027, all

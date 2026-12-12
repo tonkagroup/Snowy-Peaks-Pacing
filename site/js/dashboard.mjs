@@ -282,7 +282,7 @@ function renderKpis(S, C, cur, cmp, cmpFinal, cmpAsOf) {
   if (cur.noRev || cmp?.noRev || cmpFinal.noRev) notes.push("Some nights in this selection have no revenue data, so revenue and rate figures exclude them.");
   for (const [s, rep] of [[S, cur.report], [C, cmp?.report]]) {
     const est = core.seasons[s]?.estimated; if (!rep || !est) continue;
-    if (est.nights_before && rep < est.nights_before) notes.push(`${name(s)} figures on ${longDate(rep)} are rebuilt from Campspot's booking records (before its first full daily report). That estimate has run 5–25% low, so treat this comparison with caution.`);
+    if (est.nights_before && rep < est.nights_before) notes.push(`${name(s)} figures on ${longDate(rep)} are rebuilt from Campspot's booking records (before its first full daily report). Checked against real reports, that estimate is usually within 1–2% in summers, but in winters it can run about 10% low (more for nights months away), so treat this comparison with caution.`);
     else if (est.revenue_before && rep < est.revenue_before) notes.push(`${name(s)} revenue on ${longDate(rep)} is estimated from final rates (that day's report had nights only).`);
   }
   if (notes.length) { const n = document.createElement("p"); n.className = "note"; n.style.gridColumn = "1/-1"; n.textContent = notes.join(" "); el.appendChild(n); }
@@ -351,7 +351,8 @@ function renderCurve(S, asOf) {
     tooltipHead: (x) => `${shortDate(iso(x))} (equivalent date)` });
   const notes = [];
   if (anyEst) notes.push("Dashed: before a season's first full daily report, nights are rebuilt from Campspot's booking records and revenue is nights × the final rate for that site type and night. " +
-    "This is an estimate: where it meets the first real report it has run 5–25% low, so a dashed line understates the books. Improving it is planned.");
+    "Booking records show only each stay's final dates, so the rebuild is corrected against the real reports. Checked against held-back real reports: " +
+    "summers within about 1% on average, winters about 1% (Winter 2026-27) to 8% low (Winter 2025-26, whose guests often left early), so a dashed winter line may understate the books.");
   if (gapsShown.length) notes.push(`Breaks in a line are stretches with no usable Campspot report (cut off at 5,000 rows), due to be rebuilt from booking records: ${gapsShown.join("; ")}.`);
   $("curve-note").textContent = notes.join(" ");
 }

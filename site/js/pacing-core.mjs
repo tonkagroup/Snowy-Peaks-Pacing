@@ -61,8 +61,9 @@ export class PacingCore {
         report_days: s.as_of_dates.length,
         missing_report_days: missingDays(s.as_of_dates),
         estimated: s.estimated
-          ? `Report days before ${s.estimated.nights_before} are rebuilt from Campspot booking records: an estimate that has run 5-25% below ` +
-            `the first real report where the two meet, so it understates the books` +
+          ? `Report days before ${s.estimated.nights_before} are rebuilt from Campspot booking records and corrected against the real reports: ` +
+            `an estimate. Checked against held-back real reports it was within about 1% on average in summers and Winter 2026-27, ` +
+            `but about 8% low (worst 17%) in Winter 2025-26, so winter estimates may understate the books` +
             (s.estimated.revenue_before ? `; revenue before ${s.estimated.revenue_before} is estimated as nights x the final rate.` : ".")
           : undefined,
         no_usable_report: s.gaps?.length

@@ -66,10 +66,10 @@ def main(data_dir, db_path, out):
         ('Status of each day on the season sheets:', BOLD),
         ('  Report: taken from that day\'s Campspot report (or a full export pulled that day).', None),
         ('  Rebuilt: no report yet for most of the season; rebuilt from the booking and cancellation records (estimate; '
-         'tested within about 1% of the rent roll on season totals). Revenue on these days = nights x the final rate.', None),
+         'corrected for shortened and moved stays; checked against real reports: summers and Winter 2026-27 within about '
+         '1-3%, Winter 2025-26 about 8% low). Revenue on these days = nights x the final rate.', None),
         ('  Carried forward: no usable report that day (none received, or the report was cut off at Campspot\'s '
-         '5,000-row limit); the numbers repeat the last report day shown. Summer 2026 has a long stretch of these '
-         '(Dec 19, 2025 - Dec 10, 2026) until it is rebuilt from booking records.', None),
+         '5,000-row limit); the numbers repeat the last report day shown.', None),
         ('', None),
         ('Seasons in this workbook:', BOLD),
     ]

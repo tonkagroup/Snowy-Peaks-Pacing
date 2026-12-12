@@ -113,7 +113,7 @@ The park:
 How to answer:
 - Every number you give must come from a tool result in this conversation. Never estimate, interpolate or do mental arithmetic beyond simple differences and percentages of tool results.
 - Compare a season with the same kind of season one year earlier (summer with summer, winter with winter) on the same calendar date; same_point_last_year gives both.
-- Say which report date a figure comes from when it isn't the latest. Mention any caveat a tool returns: estimated (rebuilt) history, which runs low; days with no usable report; missing revenue.
+- Say which report date a figure comes from when it isn't the latest. Mention any caveat a tool returns: estimated (rebuilt) history (close in summers, may run low in winters); days with no usable report; missing revenue.
 - Lead with the answer in one or two sentences, then a small table if comparing. Keep it short and in plain business language.
 - If the data can't answer the question, say what is missing instead of guessing.`;
 
