@@ -9,6 +9,7 @@
  *
  * Setup (once): paste this file into a new Apps Script project, check siteUrl below, run `setup`,
  * follow the log. Then run `dailyUpdate` once by hand to see it work.
+ * Updating this script later: replace all the text and save. The token and the daily run are kept.
  */
 const CONFIG = {
   folderName: 'Snowy Peaks raw exports',
@@ -133,6 +134,14 @@ function sendNewFiles_(folder) {
     }
   });
   return { sent, failed };
+}
+
+// Run by hand if the site was fixed after files were sent: forgets which recent files were sent, then sends
+// the last week's files again, oldest first. Safe to repeat: the site skips what it already has.
+function resendLastWeek() {
+  const props = PropertiesService.getScriptProperties();
+  Object.keys(props.getProperties()).filter(k => k.startsWith('sent_')).forEach(k => props.deleteProperty(k));
+  dailyUpdate();
 }
 
 // Script properties hold at most 500 KB: forget sends older than the lookback window plus a margin.

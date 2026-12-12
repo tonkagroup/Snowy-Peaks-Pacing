@@ -33,7 +33,16 @@ process.env.INGEST_TOKEN = "tok";
 check("wrong token: 401", (await post("x.csv", "a", "nope")).status === 401);
 check("GET refused", (await ingest(new Request("http://x/api/ingest"))).status === 405);
 
-let r = await (await post("Snowy_Peaks_Winter_26_thru_winter_2027_2026-12-13T0621.csv", report)).json();
+// A new season's first report, dated the same day as the newest report already loaded (what happened on the
+// owner's first run): it must be added, while a report for a season that already has that day is not.
+const summer = "Park Name,Site Type Name,Date,Occupied Sites,Site Revenue,Active Sites\n" +
+  ["2027-07-01", "2027-07-02", "2027-07-03"].map((d) => `Snowy Peaks RV Park - Buena Vista CO,${rawName["Pull-Through (50AMP)"]},${d},4,240.00,40`).join("\n");
+let r = await (await post("Daily_Revenue_and_Occupancy_by_Site_Type_summer_2027_2026-12-11T1502.xlsx".replace(".xlsx", ".csv"), summer)).json();
+check("new season's first report added (same day as the newest report)", r.status === "ok" && /added 2026-12-11/.test(r.seasons?.["summer-2027"]), JSON.stringify(r));
+r = await (await post("Snowy_Peaks_Winter_26_thru_winter_2027_2026-12-11T0622.csv", report)).json();
+check("report for a day a season already has: skipped", r.status === "skipped" && /already has the 2026-12-11/.test(r.seasons?.["winter-2026-27"]), JSON.stringify(r));
+
+r = await (await post("Snowy_Peaks_Winter_26_thru_winter_2027_2026-12-13T0621.csv", report)).json();
 check("new report added", r.status === "ok" && /added 2026-12-13/.test(r.seasons?.["winter-2026-27"]), JSON.stringify(r));
 const stored = JSON.parse(fs.readFileSync(process.env.PACING_LOCAL_STORE));
 const w = stored.seasons["winter-2026-27"];

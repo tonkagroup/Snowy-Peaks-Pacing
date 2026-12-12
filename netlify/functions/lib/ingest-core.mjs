@@ -226,12 +226,18 @@ export function applySnapshot(data, parsed, cfg) {
   const P = parkConfig(cfg);
   const meta = (data.meta ||= {});
   const asOf = parsed.as_of;
-  const newest = Object.values(data.seasons).reduce((m, s) => (s.as_of_dates.at(-1) > m ? s.as_of_dates.at(-1) : m), "");
-  if (asOf < newest || (asOf === newest && meta.day?.as_of !== asOf)) {
-    return { status: "skipped", reason: `older than the latest report (${newest}); a full rebuild picks it up` };
-  }
-  if (meta.day?.as_of !== asOf) meta.day = { as_of: asOf, series: [], raw: {}, zeroed: meta.day?.zeroed || {} };
-  const day = meta.day;
+  // Each season is judged on its own: a report day is new for a season that has no report on or after it (a new
+  // season such as Summer 2027 takes reports dated before other seasons' latest). A season whose latest report is
+  // this same day accepts the file only if the daily update began that day itself (a second report the same morning).
+  let day;
+  if (meta.day?.as_of === asOf) day = meta.day;
+  else if (asOf > (meta.day?.as_of || "")) day = meta.day = { as_of: asOf, series: [], seasons: [], raw: {}, zeroed: meta.day?.zeroed || {} };
+  else day = { as_of: asOf, series: [], seasons: [], raw: {}, zeroed: {} };   // an older day for some season: not kept
+  day.seasons ||= [];
+  const accepts = (season) => {
+    const last = data.seasons[season]?.as_of_dates.at(-1);
+    return !last || last < asOf || (last === asOf && day.seasons.includes(season));
+  };
   if (day.series.includes(parsed.series)) return { status: "skipped", reason: "this report was already loaded today" };
 
   // Identical to the previous file of this report while bookings happened the day before = Campspot re-sent
@@ -252,9 +258,11 @@ export function applySnapshot(data, parsed, cfg) {
   const stays = new Set(parsed.rows.map((r) => r.stay));
   const present = new Set();
   const touched = {};       // season -> Set(stay)
+  const older = {};         // season -> its latest report, for seasons that already have this day or a later one
   for (const r of parsed.rows) {
     const season = P.seasonOf(r.stay);
     if (!season || r.raw.toUpperCase().includes("DO NOT USE") || !P.imported(r.raw)) continue;
+    if (!accepts(season)) { older[season] = data.seasons[season].as_of_dates.at(-1); continue; }
     const t = P.classify(r.raw); if (t === "Other") unknown.add(r.raw);
     const raw = (day.raw[season] ||= {});
     const k = `${r.stay}|${r.raw}`;
@@ -265,6 +273,7 @@ export function applySnapshot(data, parsed, cfg) {
   // A report covers every site type for its stay dates, so a type it leaves out that still showed bookings had
   // nothing booked: record a zero instead of carrying the old value forward (build_db.insert).
   for (const [season, s] of Object.entries(data.seasons)) {
+    if (!accepts(season)) continue;
     for (const [t, byStay] of Object.entries(s.series)) for (const stay of Object.keys(byStay)) {
       if (!stays.has(stay) || present.has(`${stay}|${t}`)) continue;
       const zk = `${season}|${stay}|${t}`;
@@ -301,6 +310,11 @@ export function applySnapshot(data, parsed, cfg) {
     }
     noteGap(s, asOf, stayset.size);
     results[season] = `added ${asOf} (${changed} values changed)`;
+    if (!day.seasons.includes(season)) day.seasons.push(season);
+  }
+  for (const [season, last] of Object.entries(older)) results[season] = `already has the ${last} report; this one (${asOf}) is not newer`;
+  if (Object.keys(older).length && Object.keys(touched).length === 0) {
+    return { status: "skipped", seasons: results, reason: `older than or the same as the latest report already loaded (${Object.values(older).sort().at(-1)})` };
   }
   return { status: "ok", seasons: results, ...(parsed.cut ? { note: parsed.cut } : {}),
     ...(Object.keys(results).length ? {} : { note: "no stay dates in a season that is still open" }),
