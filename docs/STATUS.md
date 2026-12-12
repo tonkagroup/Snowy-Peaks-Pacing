@@ -63,7 +63,8 @@ figure before it goes on a page, mark anything estimated.
   spot days Feb 10, Jun 15, Aug 20 2026 from cut-off reports); finals unchanged; engine 452 lookups 0 mismatches.
   Summer 2026 now has real daily figures from Jan 1 2026 (0 nights) on; only Sep 29-30 stays come from booking
   records before Dec 11 2026. Remaining gaps: Summer 2025 Sep 11-20 2025, Summer 2026 Nov 6-9 2025.
-  - Ask owner: were the Standard Tent sites turned into the "Pull Through With Patio and Parking" sites in Oct 2026?
+  - Owner answered (2026-12-12): no. The patio type is the new premium pull-throughs, held there until Summer 2027.
+    See PARK-DECISIONS.md.
 - Phase 5, question box: `netlify/functions/ask.mjs` + `site/ask.html` (Grizzly's plumbing: browser holds the
   conversation, one Claude request per call, Claude Opus 5.5 at low effort, server-side refusal fallback
   `fallbacks: "default"`, strict tools, thinking passed back unchanged). Snowy changes: tools take season ids (enum

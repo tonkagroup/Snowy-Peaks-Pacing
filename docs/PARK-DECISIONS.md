@@ -24,3 +24,13 @@ Site types in the rent roll, grouping (confirmed by owner):
 2. Monthly guests are most of winter and ~40% of summer nights. The daily occupancy-by-site-type report does
    not say how long each stay is, so a nightly vs monthly split needs the origination report.
 3. Winter 2023-24 and Winter 2026-27 are partial in the rent roll; the next rent roll should cover full seasons.
+
+## New premium pull-through sites (owner, 2026-12-12)
+- "Pull Through With Patio and Parking Space" holds the **new premium pull-through sites**. They sit there for
+  now because they are not yet up to premium standard. They are **not** the old tent sites.
+- They move into Premium Pull-Through for Summer 2027. So Premium Pull-Through will have more sites in Summer 2027
+  than in Summer 2026, and year-on-year comparisons for that one type will be lopsided. Comparisons for the RV Site
+  group are unaffected: both types are already in that group.
+- Standard Tent Site dropping out of the scheduled reports from Oct 7 2026 is unrelated. Campspot leaves out types
+  it isn't selling. The daily update (Phase 6) must count a missing type as zero, not as "no news".
+
