@@ -91,8 +91,11 @@ figure before it goes on a page, mark anything estimated.
   Functions also run bundled with esbuild.
   Known limits: the daily update does not rebuild history (a new season starts at its first report; the next full
   rebuild adds the earlier days) and does not receive one-off exports.
-- Found: the daily **cancellations** report only includes arrivals Apr-Sep 2026 (empty since Oct 2026, though
-  winter cancellations happened): owner to widen its arrival range. Daily originations look complete.
+- Found (checked against the one-off cancellation export of Dec 11): the daily **cancellations** report caught every
+  cancellation from Mar 31 to Sep 2, 2026 (143), then none from Sep 3 (45 missed in Sep-Oct, summer and winter
+  arrivals alike) although it still arrives daily, header only. Not an arrival filter (an earlier note said so: wrong).
+  Likely a fixed date range ending ~Sep 2; owner to check the report settings. Nov 1 - Dec 11 really had no
+  cancellations. The dataset's cancellations are complete to Dec 11 from the one-off export.
 - Done: Winter Electric Only sites are winter-only (owner) and are left out of summer capacity (Summer 2026 RV fill 54.0% -> 55.2%).
 - Phase 7 items already known: Summer 2024 and Winter 2024-25 have no daily reports at all (rebuild whole
   seasons from booking records; rent roll gives finals); the 4 stale days were not estimated (another report covered
