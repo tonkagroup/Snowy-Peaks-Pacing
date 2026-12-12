@@ -8,6 +8,7 @@
 // engine the dashboard uses.
 import Anthropic from "@anthropic-ai/sdk";
 import { PacingCore } from "../../site/js/pacing-core.mjs";
+import { Projector } from "../../site/js/projection.mjs";
 import { passcodeError } from "./lib/bundled.mjs";
 import { readData } from "./lib/store.mjs";
 
@@ -22,7 +23,10 @@ const MAX_BODY = 2_000_000;   // characters; a long conversation is far below th
 let pacing = null, pacingFor = null;
 async function engine() {
   const d = await readData();
-  if (d !== pacingFor) { pacing = new PacingCore(d.seasons, d.config, d.cancels, d.siteTypes); pacingFor = d; }
+  if (d !== pacingFor) {
+    pacing = new PacingCore(d.seasons, d.config, d.cancels, d.siteTypes); pacingFor = d;
+    pacing.projector = new Projector(pacing);
+  }
   return pacing;
 }
 
@@ -97,7 +101,72 @@ function tools(p) {
         additionalProperties: false,
       },
     },
+    {
+      name: "season_projection",
+      description:
+        "Projected final nights, revenue and occupancy for a season (conservative / base / optimistic), with the cancellation breakdown, by month and site group. " +
+        "Method: on the books as of a date, minus the share the reference season (same kind of season a year earlier) saw cancel from bookings already on the books " +
+        "at the same calendar date, plus the nights the reference season booked from that date to its end, minus the share of those that cancelled. " +
+        "Worked out per month and site group (sites move between types year to year). Scenarios scale new bookings 85% / 100% / 115%; " +
+        "cancellation_multiplier scales both cancel rates (1 = same as reference); rate_change sets new bookings' rates vs the reference (0.1 = 10% higher). " +
+        "Cancellation fees kept are not in projected revenue. Backtest of Summer 2026 from Summer 2025 (nights): +8% (Sep-Nov 2025, before bookings opened), " +
+        "+1% (Dec 15), -8% (Jan 15), -15.5% (Feb 15: Summer 2026 opened for booking in January, Summer 2025 in November), then within about 4% from Mar 15 " +
+        "and within 3% from May. Winter 2026-27 Oct-Nov stays from Winter 2025-26: within 3% except +8% (Sep 15) and +10% (Oct 1); actual sometimes outside the range. " +
+        "Winter guests rarely cancel (6 cancellations in all of Winter 2025-26); early departures are included in the reference's net new bookings.",
+      strict: true,
+      input_schema: {
+        type: "object",
+        properties: {
+          season: { type: "string", enum: SEASONS },
+          as_of: { anyOf: [DATE, { type: "null" }], description: "Projection date, or null for the latest report" },
+          reference_seasons: { type: "array", items: { type: "string", enum: SEASONS }, description: "Empty = most recent finished season of the same kind (recommended)" },
+          months: { type: "array", items: { type: "string", enum: ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"] }, description: "Two-digit stay months; empty = the whole season" },
+          site_groups: { type: "array", items: { type: "string", enum: GROUPS }, description: "Empty = all" },
+          cancellation_multiplier: { type: "number", description: "1 = cancellations at the reference rate; 1.25 = 25% more; 0.75 = 25% fewer" },
+          rate_change: { type: "number", description: "0 = new bookings at the reference season's rates; 0.1 = 10% higher" },
+        },
+        required: ["season", "as_of", "reference_seasons", "months", "site_groups", "cancellation_multiplier", "rate_change"],
+        additionalProperties: false,
+      },
+    },
   ];
+}
+
+function runProjection(p, input) {
+  const pr = p.projector || (p.projector = new Projector(p));
+  const res = pr.project({ season: input.season, as_of: input.as_of || undefined, refs: input.reference_seasons,
+    months: input.months, groups: input.site_groups, cancel_multiplier: input.cancellation_multiplier || 1, rate_change: input.rate_change || 0 });
+  if (res.error) return res;
+  const r = (x) => Math.round(x);
+  const sc = (o) => ({ nights: r(o.nights), revenue: r(o.revenue), new_bookings: r(o.gross), cancelled_from_current_bookings: r(o.lostExisting),
+    cancelled_from_new_bookings: r(o.lostLater), cancellation_fees_kept: r(o.fees) });
+  const blank = () => ({ nights: 0, revenue: 0, gross: 0, lostExisting: 0, lostLater: 0, fees: 0 });
+  const sum = (key) => {
+    const out = {};
+    for (const c of res.cells) {
+      const m = (out[c[key]] ||= { site_nights_available: 0, on_books: 0, on_books_revenue: 0, conservative: blank(), base: blank(), optimistic: blank() });
+      m.site_nights_available += c.cap; m.on_books += c.otb; m.on_books_revenue += c.otbRev;
+      for (const k of ["conservative", "base", "optimistic"]) for (const x of Object.keys(m[k])) m[k][x] += c[k][x];
+    }
+    return Object.fromEntries(Object.entries(out).map(([k, m]) => [k, { ...m, on_books_revenue: r(m.on_books_revenue), conservative: sc(m.conservative), base: sc(m.base), optimistic: sc(m.optimistic) }]));
+  };
+  const caveats = [];
+  for (const ref of res.refs) {
+    const est = p.seasons[ref].estimated?.nights_before;
+    if (est && res.ref_dates[ref] < est) caveats.push(`${ref}'s books on ${res.ref_dates[ref]} are rebuilt from booking records (estimate).`);
+  }
+  if (res.totals.otb === 0) caveats.push("Nothing on the books yet: the projection is the reference season's total.");
+  const ref = res.refs.at(-1), fin = pr.actual(ref, res.months, input.site_groups);
+  return {
+    season: res.season, as_of: res.as_of, reference_seasons: res.refs, reference_dates: res.ref_dates,
+    reference_final: { season: ref, nights: fin.nights, revenue: fin.revenue },
+    cancellation_multiplier: res.cancel_multiplier, rate_change: res.rate_change,
+    cancel_rates_by_month: Object.fromEntries(Object.entries(res.rates).map(([k, v]) => [k, { current_bookings: Number(v.existing.toFixed(3)), new_bookings: Number(v.later.toFixed(3)) }])),
+    totals: { site_nights_available: res.totals.cap, on_books: res.totals.otb, on_books_revenue: r(res.totals.otbRev),
+      conservative: sc(res.totals.conservative), base: sc(res.totals.base), optimistic: sc(res.totals.optimistic) },
+    by_month: sum("month"), by_site_group: sum("group"),
+    caveats: caveats.length ? caveats : undefined,
+  };
 }
 
 const SYSTEM = `You answer questions about booking pace for Snowy Peaks RV Park (Buena Vista, CO; reservations in Campspot).
@@ -115,9 +184,10 @@ How to answer:
 - Compare a season with the same kind of season one year earlier (summer with summer, winter with winter) on the same calendar date; same_point_last_year gives both.
 - Say which report date a figure comes from when it isn't the latest. Mention any caveat a tool returns: estimated (rebuilt) history (close in summers, may run low in winters); days with no usable report; missing revenue.
 - Lead with the answer in one or two sentences, then a small table if comparing. Keep it short and in plain business language.
+- For projections, use season_projection; give the base figure with the conservative-optimistic range, say it's a projection from last year's pickup (not a certainty), and mention its caveats. Before bookings open for a season the projection is just last year's total.
 - If the data can't answer the question, say what is missing instead of guessing.`;
 
-function runTool(p, name, input) {
+export function runTool(p, name, input) {
   try {
     const opt = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v ?? undefined]));
     if (name === "season_info") return p.info();
@@ -128,6 +198,7 @@ function runTool(p, name, input) {
       return { season: input.season, as_of: input.as_of, comparison_season: prev, comparison_as_of: p.samePoint(input.as_of, input.season, prev) };
     }
     if (name === "cancellations") return p.cancellations(opt(input));
+    if (name === "season_projection") return runProjection(p, input);
     return { error: `Unknown tool ${name}` };
   } catch (e) {
     return { error: String(e?.message || e) };

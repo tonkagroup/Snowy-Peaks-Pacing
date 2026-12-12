@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/check_engine.mjs tests/cases.json && node tests/ask_loop.mjs && node tests/ingest_endpoint.mjs"
+    "test": "node tests/check_engine.mjs tests/cases.json && node tests/ask_loop.mjs && node tests/ingest_endpoint.mjs && node tests/check_projection.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.7.0",

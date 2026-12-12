@@ -61,6 +61,7 @@ const sent = requests[0];
 check(sent.model === "claude-opus-5-5" && sent.fallbacks === "default" && sent.output_config.effort === "low", "request settings (model, fallback, low effort)");
 check(sent.tools.every((t) => t.strict) && !sent.tool_choice, "strict tools, automatic tool choice");
 check(sent.tools.find((t) => t.name === "booked_nights").input_schema.properties.season.enum.includes("winter-2026-27"), "season ids offered to Claude");
+check(sent.tools.some((t) => t.name === "season_projection"), "projection tool offered to Claude");
 check(requests[1].messages[1].content[0].type === "thinking", "assistant content (thinking) passed back unchanged");
 check((await call({ messages: s1.json.messages, step: 12 })).json.answer.includes("too many lookups"), "step limit");
 server.close();

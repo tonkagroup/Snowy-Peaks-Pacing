@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snowy Peaks Projections</title>
+<link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+<main>
+  <nav class="tabs"><a href="/">Dashboard</a><a href="/projections.html" aria-current="page">Projections</a><a href="/ask.html">Ask a question</a><a href="/status.html">Data check</a></nav>
+  <header class="head">
+    <h1>Season projection</h1>
+    <p class="sub" id="subtitle">Loading…</p>
+  </header>
+
+  <section class="filters" aria-label="Filters">
+    <label>Season <select id="f-season"></select></label>
+    <label>As of <input type="date" id="f-asof"></label>
+    <label>Based on <select id="f-ref"></select></label>
+    <label>Cancellations <select id="f-cx">
+      <option value="0.75">25% fewer than reference</option>
+      <option value="1" selected>Same rate as reference</option>
+      <option value="1.25">25% more</option>
+      <option value="1.5">50% more</option>
+    </select></label>
+    <label>Rates vs reference <select id="f-rate">
+      <option value="-0.05">5% lower</option>
+      <option value="0" selected>Same</option>
+      <option value="0.05">5% higher</option>
+      <option value="0.1">10% higher</option>
+      <option value="0.15">15% higher</option>
+    </select></label>
+    <div class="group" role="group" aria-label="Months" id="f-months"></div>
+    <label>Sites <select id="f-groups"></select></label>
+  </section>
+
+  <div id="warn"></div>
+  <section class="kpis" id="kpis" aria-live="polite"></section>
+
+  <section class="card">
+    <div class="card-head"><h2>By month</h2><p class="note" id="month-note"></p></div>
+    <div class="legend" id="month-legend"></div>
+    <div class="chart" id="chart-month"></div>
+    <div id="table-month"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>How the projection has moved</h2><p class="note" id="hist-note"></p></div>
+    <div class="legend" id="hist-legend"></div>
+    <div class="chart" id="chart-hist"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>By site group</h2><p class="note">Base scenario, selected months.</p></div>
+    <div id="table-groups"></div>
+  </section>
+
+  <section class="card" id="accuracy">
+    <div class="card-head"><h2>How accurate has this been?</h2><p class="note" id="acc-note"></p></div>
+    <div id="table-acc"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>How the projection works</h2></div>
+    <div class="note method">
+      <p><strong>On the books now</strong> is what Campspot shows for each month on the as-of date.</p>
+      <p><strong>Reference season</strong>: the same kind of season a year earlier (Summer 2027 is projected from Summer 2026, Winter 2026-27 from Winter 2025-26), looked at on the same calendar date. Only finished seasons are used.</p>
+      <p><strong>Cancellations of current bookings</strong>: in the reference season, the share of nights already on the books on that date that later cancelled. Applied to this season's books.</p>
+      <p><strong>New bookings</strong>: the nights the reference season booked from that date to the end of the season (its net change plus all its later cancellations). Net change already includes stays that were shortened later, such as winter guests leaving early.</p>
+      <p><strong>Cancellations of new bookings</strong>: the share of those later bookings that cancelled in the reference season.</p>
+      <p>Worked out for each month and site group (RV sites, lodging, tents), not each site type: at Snowy Peaks sites move between types from year to year (the patio pull-throughs join Premium Pull-Through for Summer 2027, winter-only sites were added), which would throw off a type-by-type projection. Each group is capped at its site-nights. Cancellation rates come from the cancellation records, pooled across groups for each month; bookings cancelled within a day of being made are left out. The <strong>Cancellations</strong> setting scales both rates.</p>
+      <p><strong>Scenarios</strong>: conservative = 85% of the reference season's new bookings, base = 100%, optimistic = 115%. The range is not a guarantee: see the accuracy table.</p>
+      <p><strong>Revenue</strong> = revenue on the books less the share expected to cancel + projected new nights × the rate the reference season's late bookings came in at. Set <strong>Rates vs reference</strong> if your rates for new bookings are higher or lower than last year's. Cancellation fees you keep are shown separately and are not in projected revenue.</p>
+      <p><strong>When bookings open matters</strong>: Summer 2025 opened for booking in November 2024 but Summer 2026 only in January 2026, so in February 2026 Summer 2026 looked far behind and the projection ran 15% low; it was within about 4% from mid-March on. Before a season opens for booking the projection is simply the reference season's total.</p>
+      <p><strong>Estimated history</strong>: before each season's first daily report, nights on the books are rebuilt from Campspot booking records (see the dashboard). Where the reference season's books on the as-of date were rebuilt, the accuracy table says "rebuilt".</p>
+    </div>
+  </section>
+</main>
+<div class="tooltip" id="tooltip" role="status" hidden></div>
+<script type="module" src="/js/projections-page.mjs"></script>
+</body>
+</html>

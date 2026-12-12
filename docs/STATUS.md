@@ -116,6 +116,27 @@ figure before it goes on a page, mark anything estimated.
   daily reports; rent roll gives finals); report gaps Summer 2025 Sep 11-20 2025 and Summer 2026 Nov 6-9 2025 not
   filled; mobile home lots not rebuilt.
 
+- Phase 8, projections (done 2026-12-12): `site/js/projection.mjs`, `site/projections.html` +
+  `site/js/projections-page.mjs` (tab on the dashboard and question box), `season_projection` tool in the question
+  box. Grizzly's method (on the books - expected cancels of current bookings + the reference season's new bookings
+  from the same calendar date - their cancels; scenarios 85/100/115%), with Snowy changes, each chosen by backtest:
+  - Reference = the same kind of season a year earlier, finished only (settled 7 days after close).
+  - Per month x site group, not site type (types renamed/resized year to year: patio pull-throughs, winter-only
+    sites). Type-level was worse on summer (-8% at Mar 15 vs -3%) and cannot absorb the patio sites in 2027.
+  - New bookings in nights as booked, not fill-% points: Snowy's site counts include rarely-sold sites (winter
+    capacity grew with the winter-only sites); fill points projected Winter 2026-27 Oct-Nov 12-15% high.
+  - No automatic rate factor: the first bookings are short, high-rate stays ($95 vs $45 a night later), which put
+    Summer 2026 revenue +93% in January. Owner sets "Rates vs reference" instead (0 by default).
+  Backtest (`tests/check_projection.mjs`, in npm test, 31 checks): Summer 2026 from Summer 2025, nights:
+  +8% Sep-Nov 2025 (before bookings opened, = Summer 2025's total), +1% Dec 15, -8% Jan 15, -15.5% Feb 15 (Summer
+  2026 opened for booking in January, Summer 2025 in November), -3% Mar 15, -4% Apr 15, then within 3%; revenue
+  within about 5% from Mar 15. Winter 2026-27 Oct-Nov stays (finished months) from Winter 2025-26: within 3%
+  except +8% (Sep 15) and +10% (Oct 1). Actual outside the 85-115% range 1 of 12 times in summer, 3 of 9 in winter.
+  Today (Dec 11 2026): Winter 2026-27 projected 15,671 nights (15,172 on the books; Winter 2025-26 finished 15,322).
+  Winter guests rarely cancel (6 cancellations in all of Winter 2025-26); early departures are in the reference's net
+  new bookings. Not testable: Summer 2025 and Winter 2025-26 (no earlier season built). Next improvements in the
+  playbook order (blend with booking-curve share for booking-window shifts; ranges from backtest error).
+
 ## Owner to-do in Campspot (before Jan 1, 2027)
 1. New daily report "Summer 2027": Daily Revenue and Occupancy by Site Type, stays May 1 - Sep 30, 2027, all
    categories including Other, CSV, emailed daily.
