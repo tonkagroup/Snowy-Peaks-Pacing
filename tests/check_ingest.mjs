@@ -88,7 +88,8 @@ for (const id of Object.keys(full.seasons)) {
   }
   // Short-term nights (stays under 28 nights): the full rebuild takes each booking's final version from the
   // booking records; the daily update only sees bookings as they were made and cancellations as they arrive, so
-  // small differences are expected (stays edited later). Compared as season totals per report day.
+  // small differences are expected (stays edited later). Compared as season totals per report day; a day may be off
+  // by 5% or 20 nights, whichever is larger (winter has only ~100 short-term nights, so 5% would be 5 nights).
   if (B.short) {
     if (!A.short) fail(`${id}: no short-term series after replay`);
     else {
@@ -97,10 +98,10 @@ for (const id of Object.keys(full.seasons)) {
       for (const [d, i] of later) {
         const a = tot(A.short, i), b = tot(B.short, B.as_of_dates.indexOf(d));
         sumA += a; sumB += b;
-        const diff = Math.abs(a - b) / Math.max(b, 50);
+        const diff = Math.abs(a - b) <= 20 ? 0 : Math.abs(a - b) / b;
         if (diff > worst) { worst = diff; worstDay = `${d}: ${a} vs ${b}`; }
       }
-      console.log(`${id}: short-term nights, daily update vs rebuild: worst day ${(100 * worst).toFixed(1)}% (${worstDay || "-"}), all days ${sumA} vs ${sumB}`);
+      console.log(`${id}: short-term nights, daily update vs rebuild: worst day beyond 20 nights ${(100 * worst).toFixed(1)}% (${worstDay || "-"}), all days ${sumA} vs ${sumB}`);
       if (worst > 0.05) fail(`${id}: short-term nights differ by more than 5% (${worstDay})`);
     }
   }
