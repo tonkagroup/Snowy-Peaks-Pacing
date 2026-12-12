@@ -131,7 +131,7 @@ figure before it goes on a page, mark anything estimated.
   +8% Sep-Nov 2025 (before bookings opened, = Summer 2025's total), +1% Dec 15, -8% Jan 15, -15.5% Feb 15 (Summer
   2026 opened for booking in January, Summer 2025 in November), -3% Mar 15, -4% Apr 15, then within 3%; revenue
   within about 5% from Mar 15. Winter 2026-27 Oct-Nov stays (finished months) from Winter 2025-26: within 3%
-  except +8% (Sep 15) and +10% (Oct 1). Actual outside the 85-115% range 1 of 12 times in summer, 3 of 9 in winter.
+  except +8% (Sep 15) and +10% (Oct 1). Actual outside the 85-115% range 1 of 12 times in summer (Feb 15), 2 of 9 in winter (Sep 15, Oct 15).
   Today (Dec 11 2026): Winter 2026-27 projected 15,671 nights (15,172 on the books; Winter 2025-26 finished 15,322).
   Winter guests rarely cancel (6 cancellations in all of Winter 2025-26); early departures are in the reference's net
   new bookings. Not testable: Summer 2025 and Winter 2025-26 (no earlier season built). Next improvements in the
