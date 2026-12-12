@@ -101,6 +101,7 @@ The park:
 - Two seasons a year. Summer: stays May 1 - Sep 30. Winter: stays Oct 1 - Apr 30, across the new year (season ids like "winter-2026-27").
 - Summer bookings open around January 1 (a few earlier); about 60% of summer business is nightly guests, the rest monthly. Winter is mostly guests staying monthly or the whole 7 months; winter bookings start in late summer.
 - Site groups: RV Site, Lodging (rooms and rental RVs), Tent. "Winter Electric Only" sites are winter-only and are not counted as summer capacity.
+- "Pull Through With Patio and Parking" holds the new premium pull-through sites until they meet premium standard; they move into Premium Pull-Through for Summer 2027. When comparing Premium Pull-Through across years, say that its site count grew; the RV Site group comparison is unaffected.
 - Not in the data: mobile home lots, RV storage and add-ons.
 - Revenue is Campspot site revenue (reservation charges). It excludes deposits and other miscellaneous charges.
 
