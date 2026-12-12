@@ -153,6 +153,11 @@ figure before it goes on a page, mark anything estimated.
   - Compact files: `short`, `short_rate_ratio`, `long_stay_nights` per season; `data/short_stays.json` (hashed keys)
     seeds the daily update, which adds short bookings from the origination email, removes cancellations, and recounts
     the latest report day (`refreshShort`); new seasons copy the ratio from the previous same-kind season.
+  - Limit: the daily origination email lists only the previous day's new bookings, so a stay changed later (other
+    site, new dates, shortened under 28 nights) shows only at the next full rebuild. Replays (cutoffs Jul 1, Nov 1,
+    Dec 4): first day after the cutoff within 10 nights; later drift up to ~3% summer, ~10% / 22 nights on a winter
+    day (5% over the season). Totals for all guests are unaffected. Test cuts had leaked later cancellations into
+    the seed (fixed in `stay_mix.build` with `until`; the live build has no cutoff).
   - Engine `business: all|short|long` (bookedNights, curve, cancellations); short-term occupancy is of the site-nights
     left after long-term guests. Dashboard: Business filter + "Long-term and short-term" card. Projections: Business
     selector (each projected from the same business a year earlier). Backtest Summer 2026: short-term within 4% from
