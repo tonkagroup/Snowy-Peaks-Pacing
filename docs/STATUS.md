@@ -73,8 +73,26 @@ figure before it goes on a page, mark anything estimated.
   user/assistant turns (max 200, 2 MB). Engine `info()` now states Snowy's estimate caveat and report gaps.
   Check: `tests/ask_loop.mjs` (stand-in API, no cost) 16/16, also run on the esbuild bundle; page checked in a
   browser. Live check is the owner asking a question on the site (needs ANTHROPIC_API_KEY, already set).
-- Phase 6: daily update. Ingest must keep `gaps`, apply absent-type-as-zero, both origination layouts, cut-off
-  reports (keep complete stay dates; reject type-cut), and the 7-day settle rule after a season closes.
+- Phase 6, daily update (code done; owner turns it on per docs/SETUP-DAILY-UPDATE.md):
+  `netlify/functions/lib/ingest-core.mjs` mirrors build_db/cancels/compact for one file at a time: cut-off reports
+  (complete stay dates kept, type-cut rejected), 7-day settle after a season closes, site types a report leaves out
+  count as zero (with the rebuild's exact same-morning merge), report gaps, new seasons created from seasons.json.
+  Stale copies: identical to the series' previous file AND the daily origination report (kept 10 days in meta) or
+  cancellations show nights booked/cancelled the day before -> day skipped, owner emailed; else a quiet day, kept.
+  Data lives in Netlify Blobs (`lib/store.mjs`); /api/data, /api/ask and /api/status read it (bundled files until the
+  first run; a higher seasons.json revision replaces a stored season). `apps-script/DailyUpdate.gs`: 7am Mountain.
+  Checks: `tests/check_ingest.mjs` replays every scheduled export after a cutoff onto data built with
+  `build_db.py --until` and compares with the full rebuild: cutoffs 2026-07-01 (654 files; Summer 2026 98 days /
+  297,920 values, Winter 2026-27 93 days / 372,837 values), 2026-11-01 (40 days / 160,360) and 2026-12-04 (7 days /
+  28,063): identical; cancellations identical; settled seasons untouched. Allowed and listed by the test: what only
+  one-off exports give (final-export days and site counts, Sep 30 2026 which no daily report covered) and history
+  rebuilt from booking records before a season's first report. `tests/ingest_endpoint.mjs` (in npm test): token,
+  stale copy, quiet day, other park, unknown type, no guest data stored, dashboard/engine/check page see the update.
+  Functions also run bundled with esbuild.
+  Known limits: the daily update does not rebuild history (a new season starts at its first report; the next full
+  rebuild adds the earlier days) and does not receive one-off exports.
+- Found: the daily **cancellations** report only includes arrivals Apr-Sep 2026 (empty since Oct 2026, though
+  winter cancellations happened): owner to widen its arrival range. Daily originations look complete.
 - Done: Winter Electric Only sites are winter-only (owner) and are left out of summer capacity (Summer 2026 RV fill 54.0% -> 55.2%).
 - Phase 7 items already known: Summer 2024 and Winter 2024-25 have no daily reports at all (rebuild whole
   seasons from booking records; rent roll gives finals); the 4 stale days were not estimated (another report covered

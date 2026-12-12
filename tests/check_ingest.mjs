@@ -53,6 +53,14 @@ for (const id of Object.keys(full.seasons)) {
   const finalDays = B.as_of_dates.filter((d) => d > settled && !A.as_of_dates.includes(d));
   if (finalDays.length) console.log(`${id}: ${finalDays.length} day(s) after it settled come from the one-off final export only (${finalDays[0]} .. ${finalDays.at(-1)})`);
   finalDays.forEach((d) => skip.add(d));
+  // A season whose first daily report came after the cutoff: the daily update starts it at that report, while the
+  // full rebuild also rebuilds the days before it from booking records (the estimate marked in "estimated").
+  const firstReal = B.estimated?.nights_before;
+  if (!base.seasons[id] && firstReal) {
+    const rebuilt = B.as_of_dates.filter((d) => d < firstReal && !A.as_of_dates.includes(d));
+    console.log(`${id}: new season; ${rebuilt.length} day(s) before its first report (${firstReal}) are rebuilt from booking records by the full rebuild only`);
+    rebuilt.forEach((d) => skip.add(d));
+  }
   const datesB = B.as_of_dates.filter((d) => !skip.has(d));
   if (JSON.stringify(A.as_of_dates) !== JSON.stringify(datesB)) {
     const onlyA = A.as_of_dates.filter((d) => !datesB.includes(d)), onlyB = datesB.filter((d) => !A.as_of_dates.includes(d));
