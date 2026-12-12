@@ -88,8 +88,12 @@ for (const id of Object.keys(full.seasons)) {
   }
   // Short-term nights (stays under 28 nights): the full rebuild takes each booking's final version from the
   // booking records; the daily update only sees bookings as they were made and cancellations as they arrive, so
-  // small differences are expected (stays edited later). Compared as season totals per report day; a day may be off
-  // by 5% or 20 nights, whichever is larger (winter has only ~100 short-term nights, so 5% would be 5 nights).
+  // small differences are expected: Campspot's daily booking email lists only the previous day's new bookings, so a
+  // stay changed later (moved to another site, new dates, shortened under 28 nights) is seen only at the next full
+  // rebuild. Measured: about 2% in summer, about 5% (~20 nights) in winter. Compared as season totals per report
+  // day: a day may be off by 10% or 20 nights, whichever is larger, and all days together by 6%. Edits pile up
+  // over time, so the first report day after the cutoff must match within 1% or 5 nights: a bad seed (the cut-off
+  // bug this check found was ~185 nights low) shows there at once.
   if (B.short) {
     if (!A.short) fail(`${id}: no short-term series after replay`);
     else {
@@ -97,12 +101,17 @@ for (const id of Object.keys(full.seasons)) {
       let worst = 0, worstDay = null, sumA = 0, sumB = 0;
       for (const [d, i] of later) {
         const a = tot(A.short, i), b = tot(B.short, B.as_of_dates.indexOf(d));
+        if (d === later[0][0]) {
+          console.log(`${id}: short-term nights on the first day after the cutoff (${d}): ${a} vs ${b}`);
+          if (Math.abs(a - b) > Math.max(5, 0.01 * b)) fail(`${id}: short-term nights on the first day after the cutoff differ (${d}: ${a} vs ${b})`);
+        }
         sumA += a; sumB += b;
         const diff = Math.abs(a - b) <= 20 ? 0 : Math.abs(a - b) / b;
         if (diff > worst) { worst = diff; worstDay = `${d}: ${a} vs ${b}`; }
       }
       console.log(`${id}: short-term nights, daily update vs rebuild: worst day beyond 20 nights ${(100 * worst).toFixed(1)}% (${worstDay || "-"}), all days ${sumA} vs ${sumB}`);
-      if (worst > 0.05) fail(`${id}: short-term nights differ by more than 5% (${worstDay})`);
+      if (worst > 0.10) fail(`${id}: short-term nights differ by more than 10% and 20 nights (${worstDay})`);
+      if (Math.abs(sumA - sumB) > 0.06 * sumB) fail(`${id}: short-term nights over all days differ by more than 6% (${sumA} vs ${sumB})`);
     }
   }
   if (JSON.stringify(A.gaps || []) !== JSON.stringify(B.gaps || [])) fail(`${id}: gaps ${JSON.stringify(A.gaps)} vs ${JSON.stringify(B.gaps)}`);
