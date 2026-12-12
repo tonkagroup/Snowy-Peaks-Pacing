@@ -42,7 +42,8 @@ const shiftDays = (s, n) => iso(D(s) + n * 864e5);
 
 // ---------- state ----------
 let core;
-const state = { season: null, compare: null, asOf: null, months: [], sites: "all", metric: "nights" };
+const state = { season: null, compare: null, asOf: null, months: [], sites: "all", metric: "nights", business: "all" };
+const BUSINESS = { all: "All guests", short: "Short-term guests (stays under 28 nights)", long: "Long-term guests (stays of 28+ nights)" };
 const kindOf = (s) => s.split("-")[0];
 const name = (s) => core.config[s]?.name || s;
 const openYear = (s) => +core.config[s].open.slice(0, 4);
@@ -83,9 +84,10 @@ function seasonRange(s) {
 const inMonths = (dateOrYm) => state.months.includes(dateOrYm.slice(5, 7));
 
 // ---------- queries for the current filter state ----------
-function siteFilter(sites = state.sites) {
-  if (sites === "all") return {};
-  return sites.startsWith("g:") ? { site_groups: [sites.slice(2)] } : { site_types: [sites.slice(2)] };
+function siteFilter(sites = state.sites, business = state.business) {
+  const b = business === "all" ? {} : { business };
+  if (sites === "all") return b;
+  return { ...b, ...(sites.startsWith("g:") ? { site_groups: [sites.slice(2)] } : { site_types: [sites.slice(2)] }) };
 }
 function totals(s, asOf, sites) {
   const { from, to } = seasonRange(s);
@@ -136,6 +138,7 @@ function buildFilters() {
   $("f-compare").onchange = (e) => { state.compare = e.target.value; render(); };
   $("f-asof").onchange = (e) => { if (e.target.value) { state.asOf = e.target.value; render(); } };
   ty.onchange = () => { state.sites = ty.value; render(); };
+  $("f-business").onchange = (e) => { state.business = e.target.value; render(); };
   $("f-months").onclick = (e) => {
     const m = e.target.dataset?.m; if (!m) return;
     const on = state.months.includes(m);
@@ -185,11 +188,13 @@ function render() {
   const final = cur.report > core.config[S].close;
   $("subtitle").textContent =
     `${name(S)} as of ${longDate(cur.report)}${final ? " (season over)" : ""}, compared with ${name(C)} on ${longDate(cmp?.report || cmpAsOf)}` +
-    `${cmp && cmp.report !== cmpAsOf ? " (nearest earlier report)" : ""}. ${sitesLabel()}; ${selectedMonths(S).map((m) => MONTH_NAME[m.slice(5)]).join(", ")} stays.`;
+    `${cmp && cmp.report !== cmpAsOf ? " (nearest earlier report)" : ""}. ${sitesLabel()}; ${selectedMonths(S).map((m) => MONTH_NAME[m.slice(5)]).join(", ")} stays` +
+    `${state.business === "all" ? "" : `; ${BUSINESS[state.business].toLowerCase()}`}.`;
   renderWarnings(S, C, cur, cmp);
   renderKpis(S, C, cur, cmp, cmpFinal, cmpAsOf);
   renderMomentum(S, C, cur, cmp);
   renderMonths(S, C, cur, cmp, cmpFinal);
+  renderMix(S, C, asOf, cmpAsOf);
   renderCurve(S, asOf);
   renderStay(S, C, asOf, cmpAsOf, yrs);
   renderTypes(S, C, asOf, cmpAsOf);
@@ -279,6 +284,8 @@ function renderKpis(S, C, cur, cmp, cmpFinal, cmpAsOf) {
     el.appendChild(div);
   }
   const notes = [];
+  if (state.business === "short") notes.push("Short-term = stays under 28 nights, counted from Campspot's booking records (season totals equal the rent roll). Revenue is each night's total split by how much more short-term nights earn: an estimate, within about 3% on season totals. Occupancy is of the site-nights left after long-term guests.");
+  if (state.business === "long") notes.push("Long-term = stays of 28 nights or more: the report's total less short-term stays. Revenue is the total less the short-term estimate (within about 3% on season totals). Occupancy is of all site-nights.");
   if (cur.noRev || cmp?.noRev || cmpFinal.noRev) notes.push("Some nights in this selection have no revenue data, so revenue and rate figures exclude them.");
   for (const [s, rep] of [[S, cur.report], [C, cmp?.report]]) {
     const est = core.seasons[s]?.estimated; if (!rep || !est) continue;
@@ -305,6 +312,54 @@ function renderMonths(S, C, cur, cmp, cmpFinal) {
   $("month-note").textContent = `${METRICS[m]} for ${name(S)} on the books now vs ${name(C)} on the same date; the line marks where ${name(C)} finished.`;
   $("table-month").innerHTML = table(["Month", `${name(S)} now`, `${name(C)} same point`, "Change", `${name(C)} final`],
     months.map((x, i) => [MONTH_NAME[x], FMT[m](series[0].values[i]), FMT[m](series[1].values[i]), deltaHtml(series[0].values[i], series[1].values[i], m), FMT[m](finals[i])]));
+}
+
+// ----- long-term and short-term side by side: how many site-nights long-term guests hold, what is left for
+// short-term guests, and how much of that short-term guests have booked -----
+function renderMix(S, C, asOf, cmpAsOf) {
+  const card = $("mix-card");
+  if (!core.seasons[S].short || !core.seasons[C].short) { card.hidden = true; return; }
+  card.hidden = false;
+  const months = selectedMonths(S).map((ym) => ym.slice(5));
+  const q = (y, a, business) => {
+    if (a && !hasReport(y, a)) return {};
+    const { from, to } = seasonRange(y);
+    const r = core.bookedNights({ season: y, stay_from: from, stay_to: to, as_of: a, ...siteFilter(state.sites, business), group_by: "month" });
+    return Object.fromEntries((r.rows || []).map((x) => [x.group.slice(5, 7), x]));
+  };
+  const get = (y, a) => ({ long: q(y, a, "long"), short: q(y, a, "short") });
+  const now = get(S, asOf), same = get(C, cmpAsOf), fin = get(C, undefined);
+  const occ = (g, m) => g.short[m]?.site_nights_available ? (100 * g.short[m].nights) / g.short[m].site_nights_available : null;
+  const days = (m) => { const ym = selectedMonths(S).find((x) => x.slice(5) === m); return +monthEnd(ym).slice(8, 10); };
+  const series = [
+    { name: `${name(S)} now`, color: color(S), values: months.map((m) => occ(now, m)) },
+    { name: `${name(C)} same point`, color: color(C), values: months.map((m) => occ(same, m)) },
+  ];
+  $("mix-legend").innerHTML = series.map((s) => `<span><i class="key-rect" style="background:${s.color}"></i>${esc(s.name)}</span>`).join("") +
+    `<span><i class="key-line" style="border-color:var(--ink-2)"></i>${esc(name(C))} final</span>`;
+  barChart($("chart-mix"), { categories: months.map((m) => MONTH_NAME[m]), series, markers: { name: `${name(C)} final`, values: months.map((m) => occ(fin, m)) }, fmt: fmtPct, axisFmt: AXIS_FMT.fill });
+  const sum = (g, part, k) => months.reduce((t, m) => t + (g[part][m]?.[k] || 0), 0);
+  const share = (g, m) => {
+    const a = m ? g.short[m]?.revenue : sum(g, "short", "revenue"), b = m ? g.long[m]?.revenue : sum(g, "long", "revenue");
+    return a + b ? (100 * a) / (a + b) : null;
+  };
+  const row = (label, m) => {
+    const v = (g, part, k) => (m ? g[part][m]?.[k] : sum(g, part, k));
+    const left = (g) => v(g, "short", "site_nights_available");
+    const o = (g) => (left(g) ? (100 * v(g, "short", "nights")) / left(g) : null);
+    const ndays = m ? days(m) : months.reduce((t, x) => t + days(x), 0);
+    return [label, fmtInt(v(now, "long", "nights")), fmtInt(v(same, "long", "nights")), (v(now, "long", "nights") / ndays).toFixed(0),
+      fmtInt(left(now)), fmtInt(v(now, "short", "nights")), fmtInt(v(same, "short", "nights")),
+      fmtPct(o(now)), fmtPct(o(same)), fmtPct(o(fin)), fmtPct(share(now, m)), fmtPct(share(same, m))];
+  };
+  const rows = months.map((m) => row(MONTH_NAME[m], m));
+  rows.push({ cls: "total", cells: row("Total", null) });
+  $("table-mix").innerHTML = table(["Month", `Long-term nights ${name(S)}`, `${name(C)} same pt`, "Sites held by long-term (avg a night)",
+    "Site-nights left for short-term", `Short-term nights ${name(S)}`, `${name(C)} same pt`, `Short-term occupancy of what's left ${name(S)}`,
+    `${name(C)} same pt`, `${name(C)} final`, `Short-term share of revenue ${name(S)}`, `${name(C)} same pt`], rows);
+  $("mix-note").textContent = `Bars: of the site-nights left after long-term guests (stays of 28+ nights), the share short-term guests have booked so far. ` +
+    `Long-term guests take sites months ahead, so this shows how much room is left for nightly guests and how fast it is filling. ` +
+    `Short-term nights come from Campspot's booking records; revenue shares are estimates (within about 3% on season totals). Selected months and sites; the Business filter does not apply here.`;
 }
 
 // ----- booking curve -----

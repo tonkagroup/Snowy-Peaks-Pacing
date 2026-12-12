@@ -1,0 +1,14 @@
+{
+  "_note": "Short-term vs long-term (28+ nights). short_rate_ratio k per season kind and site group, fitted on the rent roll (finished seasons summer-2024, summer-2025, summer-2026, winter-2024-25, winter-2025-26) so that splitting each night's revenue as short = total x k*S/(k*S+L) gives the actual short-term revenue. A group not listed uses 1. Written by stay_mix.py ratios.",
+  "long_stay_nights": 28,
+  "short_rate_ratio": {
+    "winter": {
+      "RV Site": 2.482,
+      "Lodging": 1.399
+    },
+    "summer": {
+      "RV Site": 1.438,
+      "Lodging": 1.581
+    }
+  }
+}

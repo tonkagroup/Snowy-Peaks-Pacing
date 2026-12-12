@@ -20,6 +20,11 @@
     <label>As of <input type="date" id="f-asof"></label>
     <div class="group" role="group" aria-label="Months" id="f-months"></div>
     <label>Sites <select id="f-types"></select></label>
+    <label>Business <select id="f-business">
+      <option value="all">All guests</option>
+      <option value="short">Short-term (under 28 nights)</option>
+      <option value="long">Long-term (28+ nights)</option>
+    </select></label>
     <div class="group seg" role="group" aria-label="Measure" id="f-metric"></div>
   </section>
 
@@ -39,6 +44,13 @@
     <details><summary>Show as table</summary><div id="table-month"></div></details>
   </section>
 
+  <section class="card" id="mix-card">
+    <div class="card-head"><h2>Long-term and short-term</h2><p class="note" id="mix-note"></p></div>
+    <div class="legend" id="mix-legend"></div>
+    <div class="chart" id="chart-mix"></div>
+    <details><summary>Show as table</summary><div id="table-mix"></div></details>
+  </section>
+
   <section class="card">
     <div class="card-head"><h2>Booking curve</h2><p class="note">Total on the books for the selected months across each booking cycle. Earlier seasons are shifted onto this season's calendar.</p></div>
     <div class="legend" id="curve-legend"></div>
@@ -53,7 +65,7 @@
   </section>
 
   <section class="card">
-    <div class="card-head"><h2>By site type</h2><p class="note">Selected months. The Sites filter does not apply here.</p></div>
+    <div class="card-head"><h2>By site type</h2><p class="note">Selected months and guests. The Sites filter does not apply here.</p></div>
     <div id="table-types"></div>
   </section>
 

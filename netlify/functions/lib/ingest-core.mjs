@@ -202,14 +202,26 @@ function parseBookings(rows, P) {
   const h = rows[0].map((x) => x.trim());
   const col = (...names) => names.map((n) => h.indexOf(n)).find((i) => i >= 0);
   const io = col("Origination/Claimed (Park TZ) Date", "Origination Date"), ia = col("Arrival Date", "Arrival"),
-    id = col("Departure Date", "Departure"), it = col("Site/Add-on Type", "Type"), ip = col("Park Name", "Park");
+    id = col("Departure Date", "Departure"), it = col("Site/Add-on Type", "Type"), ip = col("Park Name", "Park"),
+    ic = col("Confirmation"), is = col("Site/Add-on Name", "Site/Add-On Name"), ist = col("Reservation Status");
   if ([io, ia, id, it].some((i) => i == null)) return [];
   const out = [];
   for (const r of rows.slice(1)) {
     if (ip != null && r[ip] && !r[ip].includes(P.match)) continue;
     if (!P.imported(r[it])) continue;
-    const o = parseDate(r[io]), a = parseDate(r[ia]), d = parseDate(r[id]);
-    if (o && a && d) out.push([o, P.classify(r[it]), a, d]);
+    const o = parseDate(r[io]);
+    let a = parseDate(r[ia]), d = parseDate(r[id]);
+    if (!(o && a && d)) continue;
+    // the daily email ("Arrival Date"/"Departure Date") shows both dates one day early (early_history.daily_email_dates)
+    if (h[ia] === "Arrival Date") { a = addDays(a, 1); d = addDays(d, 1); }
+    const row = [o, P.classify(r[it]), a, d];
+    // for the short-term count: a one-way key (the same as the cancellations' key) and whether it is cancelled.
+    // Not part of the stored list used by the stale-report check.
+    if (ic != null && is != null && r[ic]) {
+      row.key = shortHash(`${r[ic].trim()}|${normSite(r[is])}|${a}|${d}`);
+      row.cancelled = ist != null && r[ist].trim() === "CANCELLED";
+    }
+    out.push(row);
   }
   return out;
 }
@@ -289,7 +301,7 @@ export function applySnapshot(data, parsed, cfg) {
   for (const k of present) for (const season of Object.keys(touched)) delete day.zeroed[`${season}|${k}`];
 
   for (const [season, stayset] of Object.entries(touched)) {
-    const s = (data.seasons[season] ||= newSeason(season, cfg));
+    const s = (data.seasons[season] ||= newSeason(season, cfg, data));
     if (s.as_of_dates.at(-1) !== asOf) s.as_of_dates.push(asOf);
     const idx = s.as_of_dates.length - 1;
     let changed = 0;
@@ -312,6 +324,7 @@ export function applySnapshot(data, parsed, cfg) {
     results[season] = `added ${asOf} (${changed} values changed)`;
     if (!day.seasons.includes(season)) day.seasons.push(season);
   }
+  if (Object.keys(touched).length) refreshShort(data, Object.keys(touched));
   for (const [season, last] of Object.entries(older)) results[season] = `already has the ${last} report; this one (${asOf}) is not newer`;
   if (Object.keys(older).length && Object.keys(touched).length === 0) {
     return { status: "skipped", seasons: results, reason: `older than or the same as the latest report already loaded (${Object.values(older).sort().at(-1)})` };
@@ -328,9 +341,14 @@ function sumToday(raw, stay, t) {
   return any ? [n, rev] : null;
 }
 
-function newSeason(id, cfg) {
+function newSeason(id, cfg, data) {
   const c = cfg.seasons[id] || {};
-  return { season: id, name: c.name || id, open: c.open, close: c.close, revision: c.revision || 1, as_of_dates: [], sites: {}, series: {} };
+  const s = { season: id, name: c.name || id, open: c.open, close: c.close, revision: c.revision || 1, as_of_dates: [], sites: {}, series: {} };
+  // the short-term split carries on from the latest season of the same kind
+  const prev = Object.values(data?.seasons || {}).filter((x) => x.short && x.season.split("-")[0] === id.split("-")[0])
+    .sort((a, b) => (a.open < b.open ? -1 : 1)).at(-1);
+  if (prev) Object.assign(s, { short: {}, long_stay_nights: prev.long_stay_nights, short_rate_ratio: prev.short_rate_ratio });
+  return s;
 }
 
 // compact.report_gaps: a stretch of more than 2 days with no report covering most of the season's stay dates.
@@ -363,8 +381,60 @@ export function applyBookings(data, parsed) {
   const keepFrom = addDays(parsed.as_of, -10);
   const have = new Set((meta.bookings || []).map((b) => b.join("|")));
   const fresh = parsed.rows.filter((b) => !have.has(b.join("|")));
-  meta.bookings = [...(meta.bookings || []), ...fresh].filter((b) => b[0] >= keepFrom);
-  return { status: "ok", note: `${fresh.length} booked site(s) noted for the stale-report check` };
+  meta.bookings = [...(meta.bookings || []), ...fresh].map((b) => b.slice(0, 4)).filter((b) => b[0] >= keepFrom);
+  // short-term stays (under 28 nights) join the list the short-term count is made from
+  const short = shortStays(data);
+  let added = 0;
+  for (const b of parsed.rows) {
+    if (!b.key || b.cancelled || short[b.key] || days(b[2], b[3]) >= LONG_STAY) continue;
+    short[b.key] = [b[1], b[2], b[3], b[0]]; added++;
+  }
+  if (added) refreshShort(data);
+  return { status: "ok", note: `${fresh.length} booked site(s) noted for the stale-report check; ${added} short-term stay(s) added` };
+}
+
+// ---------- short-term vs long-term (stays under / from 28 nights; stay_mix.py) ----------
+// meta.short_stays: {key: [site type, arrival, departure, booked]}, short stays on the books (seeded from the
+// bundled short_stays.json). Each season's "short" series holds short-term nights per site type and stay date on each
+// report day: stays booked before that day, capped at the report's total (as compact.py makes it).
+export const LONG_STAY = 28;
+function shortStays(data) {
+  const meta = (data.meta ||= {});
+  if (!meta.short_stays) {
+    meta.short_stays = {};
+    for (const [key, t, a, d, b] of data.shortSeed?.rows || []) meta.short_stays[key] = [t, a, d, b];
+  }
+  return meta.short_stays;
+}
+
+// Recount short-term nights for each season's latest report day (all seasons that have a short series).
+export function refreshShort(data, only) {
+  const short = shortStays(data);
+  const latest = Object.values(data.seasons).map((s) => s.as_of_dates.at(-1) || "").sort().at(-1) || "";
+  for (const [id, s] of Object.entries(data.seasons)) {
+    if (!s.short || (only && !only.includes(id)) || !s.as_of_dates.length) continue;
+    if (s.close && latest > addDays(s.close, 7)) continue;        // settled: left as it is (build_db.after_close)
+    const idx = s.as_of_dates.length - 1, asOf = s.as_of_dates[idx];
+    const count = {};
+    for (const [t, a, d, b] of Object.values(short)) {
+      if (b >= asOf || d <= s.open || a > s.close) continue;
+      for (let x = a < s.open ? s.open : a; x < d && x <= s.close; x = addDays(x, 1)) count[`${t}|${x}`] = (count[`${t}|${x}`] || 0) + 1;
+    }
+    const keys = new Set(Object.keys(count));
+    for (const [t, byStay] of Object.entries(s.short)) for (const stay of Object.keys(byStay)) keys.add(`${t}|${stay}`);
+    for (const k of keys) {
+      const [t, stay] = k.split("|");
+      const total = valueOf(s.series, t, stay)?.[1] || 0;
+      const v = Math.max(0, Math.min(count[k] || 0, total));
+      const sr = s.short[t]?.[stay] || [];
+      if (sr.at(-1)?.[0] === idx) sr.pop();
+      if ((sr.at(-1)?.[1] ?? 0) !== v) sr.push([idx, v]);
+      if (sr.length) ((s.short[t] ||= {})[stay] = sr); else if (s.short[t]) delete s.short[t][stay];
+    }
+  }
+  // stays whose season is settled are no longer needed
+  const keepFrom = Object.values(data.seasons).filter((s) => s.close && addDays(s.close, 7) >= latest).map((s) => s.open).sort()[0];
+  if (keepFrom) for (const [k, v] of Object.entries(short)) if (v[2] <= keepFrom) delete short[k];
 }
 
 export function applyCancels(data, rows) {
@@ -373,6 +443,8 @@ export function applyCancels(data, rows) {
   const fresh = rows.filter((r) => !have.has(r.key) && have.add(r.key));
   fresh.sort((a, b) => (a.cancel_ts < b.cancel_ts ? -1 : a.cancel_ts > b.cancel_ts ? 1 : 0));
   for (const r of fresh) data.cancels.rows.push(cols.map((c) => r[c] ?? null));
+  const short = shortStays(data);
+  if (fresh.some((r) => short[r.key])) { for (const r of fresh) delete short[r.key]; refreshShort(data); }
   return { status: "ok", added: fresh.length, already_had: rows.length - fresh.length,
     unknown_site_types: fresh.some((r) => r.site_type === "Other") ? ["(a cancelled site type is not recognised)"] : [] };
 }

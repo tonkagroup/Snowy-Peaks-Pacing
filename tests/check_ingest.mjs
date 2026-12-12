@@ -14,7 +14,8 @@ const cfg = { seasons: json(path.join(root, "seasons.json")), siteTypes: json(pa
 const load = (dir) => {
   const seasons = {};
   for (const f of fs.readdirSync(dir)) { const m = f.match(/^season_(.+)\.json$/); if (m) seasons[m[1]] = json(path.join(dir, f)); }
-  return { seasons, cancels: json(path.join(dir, "cancels.json")), meta: {} };
+  const seed = path.join(dir, "short_stays.json");
+  return { seasons, cancels: json(path.join(dir, "cancels.json")), meta: {}, shortSeed: fs.existsSync(seed) ? json(seed) : null };
 };
 const data = load(baseDir), full = load(fullDir), base = load(baseDir);
 
@@ -83,6 +84,24 @@ for (const id of Object.keys(full.seasons)) {
       }
       const ca = A.sites[t]?.[stay], cb = B.sites[t]?.[stay];
       if (ca !== cb && later.length && !finalDays.length) fail(`${id} ${t} ${stay}: sites ${ca} vs ${cb}`);
+    }
+  }
+  // Short-term nights (stays under 28 nights): the full rebuild takes each booking's final version from the
+  // booking records; the daily update only sees bookings as they were made and cancellations as they arrive, so
+  // small differences are expected (stays edited later). Compared as season totals per report day.
+  if (B.short) {
+    if (!A.short) fail(`${id}: no short-term series after replay`);
+    else {
+      const tot = (S, i) => Object.values(S).reduce((x, by) => x + Object.values(by).reduce((y, e) => { let v = 0; for (const z of e) { if (z[0] <= i) v = z[1]; else break; } return y + v; }, 0), 0);
+      let worst = 0, worstDay = null, sumA = 0, sumB = 0;
+      for (const [d, i] of later) {
+        const a = tot(A.short, i), b = tot(B.short, B.as_of_dates.indexOf(d));
+        sumA += a; sumB += b;
+        const diff = Math.abs(a - b) / Math.max(b, 50);
+        if (diff > worst) { worst = diff; worstDay = `${d}: ${a} vs ${b}`; }
+      }
+      console.log(`${id}: short-term nights, daily update vs rebuild: worst day ${(100 * worst).toFixed(1)}% (${worstDay || "-"}), all days ${sumA} vs ${sumB}`);
+      if (worst > 0.05) fail(`${id}: short-term nights differ by more than 5% (${worstDay})`);
     }
   }
   if (JSON.stringify(A.gaps || []) !== JSON.stringify(B.gaps || [])) fail(`${id}: gaps ${JSON.stringify(A.gaps)} vs ${JSON.stringify(B.gaps)}`);

@@ -14,6 +14,8 @@ export function loadData(dataDir) {
     config: JSON.parse(fs.readFileSync(path.join(dataDir, "..", "seasons.json"), "utf8")),
     cancels: JSON.parse(fs.readFileSync(path.join(dataDir, "cancels.json"), "utf8")),
     siteTypes: JSON.parse(fs.readFileSync(path.join(dataDir, "..", "site_types.json"), "utf8")),
+    // short stays on the books when the data was built: where the daily update's short-term count starts
+    shortSeed: fs.existsSync(path.join(dataDir, "short_stays.json")) ? JSON.parse(fs.readFileSync(path.join(dataDir, "short_stays.json"), "utf8")) : null,
   };
 }
 

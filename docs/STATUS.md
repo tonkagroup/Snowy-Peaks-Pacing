@@ -137,6 +137,30 @@ figure before it goes on a page, mark anything estimated.
   new bookings. Not testable: Summer 2025 and Winter 2025-26 (no earlier season built). Next improvements in the
   playbook order (blend with booking-curve share for booking-window shifts; ranges from backtest error).
 
+- Short-term vs long-term (owner, 2026-12-12: 28+ nights = long-term; monthly discounts start at one month; two
+  groups; lodging split the same way; ~60% of summer revenue is nightly). Branch `long-short-split`, not deployed
+  (Netlify deploy allowance used up for the month; pushes to main deploy).
+  - `stay_mix.py`: short-term nights per site type, stay date and report day from booking records (stays under 28
+    nights, booked before the report day, not cancelled before it), capped at the report's total; long-term = total -
+    short. Season totals equal the rent roll exactly (Summer 2025 4,273, Summer 2026 4,267, Winter 2025-26 486).
+    Revenue split per night as total x k*S/(k*S+L), k fitted on the rent roll per season kind and group
+    (`stay_mix.json`; RV Site summer 1.44, winter 2.48; lodging is exact: one unit per type). Leave-one-season-out
+    check `python stay_mix.py check <rent roll> snowy.sqlite`: season short-term revenue within 3% (single winter
+    months up to 25%, small amounts). Short-term share of revenue: 60% / 59% / 63% (summers 2024-26), 7-8% winters.
+  - Found: the daily origination email shows arrival and departure one day early (1,235 reservations vs the one-off
+    export, which agrees with the rent roll; booking dates equal). Corrected in `early_history.daily_email_dates`
+    and ingest-core (affects bookings only in daily emails, the stale-report check and the short-term count).
+  - Compact files: `short`, `short_rate_ratio`, `long_stay_nights` per season; `data/short_stays.json` (hashed keys)
+    seeds the daily update, which adds short bookings from the origination email, removes cancellations, and recounts
+    the latest report day (`refreshShort`); new seasons copy the ratio from the previous same-kind season.
+  - Engine `business: all|short|long` (bookedNights, curve, cancellations); short-term occupancy is of the site-nights
+    left after long-term guests. Dashboard: Business filter + "Long-term and short-term" card. Projections: Business
+    selector (each projected from the same business a year earlier). Backtest Summer 2026: short-term within 4% from
+    Dec 15 (Feb 15: +0.8% while all-guests was -15.5%; long-term -29%: long-term guests booked later). Question box
+    tools take `business`. Excel: "Short and long term" sheet + daily columns per season.
+  - Tests: `tests/check_mix.mjs` (655 checks, in npm test); `check_ingest.mjs` compares short-term season totals per
+    day (limit 5%).
+
 ## Owner to-do in Campspot (before Jan 1, 2027)
 1. New daily report "Summer 2027": Daily Revenue and Occupancy by Site Type, stays May 1 - Sep 30, 2027, all
    categories including Other, CSV, emailed daily.

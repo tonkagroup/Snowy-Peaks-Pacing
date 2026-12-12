@@ -21,6 +21,7 @@ warnings.filterwarnings('ignore')
 import openpyxl
 import cancels as cancel_import
 import early_history
+import stay_mix
 from park_config import classify_site, imported, park, season_of, seasons, site_type_names
 
 def parse_date(s):
@@ -204,6 +205,7 @@ def main(src, out, until=None):
     step('rebuilding history from booking records'); early_history.rebuild_early_history(db, src, classify_site, parse_date)
     step('estimating stale days'); early_history.fill_stale_days(db, src, classify_site, parse_date)
     step('estimating missing revenue'); early_history.estimate_missing_revenue(db)
+    step('short-term stays from booking records'); stay_mix.build(db, src, classify_site, parse_date, until)
     step('done')
     db.commit()
     for r in db.execute("SELECT status, count(*), sum(rows) FROM import_log GROUP BY status"): print(r)

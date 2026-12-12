@@ -33,8 +33,9 @@ const MONTH_NAME = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep
 export const monthName = (m) => MONTH_NAME[+m - 1];
 
 export class Projector {
-  constructor(core, { scale = DEFAULT_SCALE, unit = DEFAULT_UNIT, rateMode = "off" } = {}) {
-    this.core = core; this.scale = scale; this.unit = unit; this.rateMode = rateMode;
+  // business: "all" | "short" (stays under 28 nights) | "long": each projected from the same business a year earlier
+  constructor(core, { scale = DEFAULT_SCALE, unit = DEFAULT_UNIT, rateMode = "off", business = "all" } = {}) {
+    this.core = core; this.scale = scale; this.unit = unit; this.rateMode = rateMode; this.business = business;
     this.cache = new Map(); this.cxCache = new Map(); this.statCache = new Map();
     this.groups = core.siteTypes.groups;
     // cancellations split into nights per season and stay month (a stay can cross a month or season boundary)
@@ -42,6 +43,7 @@ export class Projector {
     this.cx = {};
     for (const c of core.cancels) {
       if (c.booking_error) continue;
+      if (business !== "all" && (business === "short") !== (c.nights < 28)) continue;
       const group = core.siteTypes.groupOf[c.site_type];
       if (!this.groups.includes(group)) continue;
       const per = {};
@@ -84,7 +86,7 @@ export class Projector {
     const k = `${season}|${unit}|${m}`;
     if (!this.cache.has(k)) {
       const mo = this._month(season, m);
-      const pts = this.core.curve({ season, stay_from: mo.from, stay_to: mo.to, site_types: this._typesOf(season, unit) });
+      const pts = this.core.curve({ season, stay_from: mo.from, stay_to: mo.to, site_types: this._typesOf(season, unit), business: this.business });
       this.cache.set(k, { dates: pts.map((p) => p.as_of), n: pts.map((p) => p.nights), rev: pts.map((p) => p.revenue), noRev: pts.map((p) => p.nights_without_revenue) });
     }
     return this.cache.get(k);
@@ -124,7 +126,7 @@ export class Projector {
   availableRefs(season, asOf) {
     const kind = season.split("-")[0];
     return this.core.seasonIds(kind).filter((r) => this.core.config[r].open < this.core.config[season].open &&
-      this.core.seasons[r] && this.complete(r) && this.core.seasons[r].as_of_dates[0] <= this.core.samePoint(asOf, season, r));
+      this.core.seasons[r] && this.complete(r) && (this.business === "all" || this.core.seasons[r].short) && this.core.seasons[r].as_of_dates[0] <= this.core.samePoint(asOf, season, r));
   }
   refDate(season, asOf, r) { return this.core.samePoint(asOf, season, r); }
 
@@ -159,6 +161,7 @@ export class Projector {
     season = String(season);
     const s = this.core.seasons[season];
     if (!s || !this.core.config[season]) return { error: `No data for season ${season}.` };
+    if (this.business !== "all" && !s.short) return { error: `No short-term / long-term split for ${season} yet.` };
     const asOf = as_of || s.as_of_dates.at(-1);
     if (s.as_of_dates[0] > asOf) return { error: `No ${season} report on or before ${asOf}. First report: ${s.as_of_dates[0]}.` };
     const avail = this.availableRefs(season, asOf);
@@ -247,7 +250,7 @@ export class Projector {
     const wantGroups = groups?.length ? groups : this.groups;
     for (const mo of this.months(season)) {
       if (months?.length && !months.includes(mo.m)) continue;
-      const r = this.core.bookedNights({ season, stay_from: mo.from, stay_to: mo.to, site_groups: wantGroups }).rows[0];
+      const r = this.core.bookedNights({ season, stay_from: mo.from, stay_to: mo.to, site_groups: wantGroups, business: this.business }).rows?.[0];
       if (r) { n += r.nights; rev += r.revenue; noRev += r.nights_without_revenue_data || 0; cap += r.site_nights_available; }
     }
     return { nights: n, revenue: rev, adr: n - noRev > 0 ? rev / (n - noRev) : null, fill: cap ? (100 * n) / cap : null, cap };

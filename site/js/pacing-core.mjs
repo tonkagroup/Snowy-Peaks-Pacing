@@ -12,6 +12,14 @@ export function siteTypeIndex(siteTypes) {
   return { types, groupOf, groups, openIn };
 }
 
+const BUSINESS_NOTE = {
+  short: "Short-term = stays under 28 nights. Nights come from Campspot's booking records (checked: season totals equal the rent roll); " +
+    "revenue is the night's total split by how much more short-term nights earn (an estimate, within about 3% on season totals). " +
+    "Occupancy is of the site-nights left after long-term guests.",
+  long: "Long-term = stays of 28 nights or more: the report's total minus short-term stays. Revenue is the night's total less the " +
+    "short-term estimate (within about 3% on season totals). Occupancy is of all site-nights.",
+};
+
 export class PacingCore {
   // seasons: {"summer-2026": season_summer-2026.json, ...}; config: seasons.json; cancels: cancels.json;
   // siteTypes: site_types.json
@@ -92,9 +100,12 @@ export class PacingCore {
 
   // Nights, revenue, rate and fill % on the books as of a day, for stay dates stay_from..stay_to (both included).
   // group_by: none | month | stay_date | site_type | site_group
-  bookedNights({ season, stay_from, stay_to, as_of, site_types, site_groups, group_by = "none" }) {
+  // business: "all" | "short" (stays under 28 nights) | "long" (28+). Short-term occupancy is measured against the
+  // site-nights left after long-term guests; long-term against all site-nights.
+  bookedNights({ season, stay_from, stay_to, as_of, site_types, site_groups, group_by = "none", business = "all" }) {
     const s = this.seasons[String(season)];
     if (!s) return { error: `No data for season ${season}. Available: ${Object.keys(this.seasons).join(", ")}` };
+    if (business !== "all" && !s.short) return { season, error: `No short-term / long-term split for ${season} yet.` };
     const i = this._reportIndex(s, as_of);
     if (i < 0) return { season, error: `No report on or before ${as_of}. First report for ${season} is ${s.as_of_dates[0]}; before that nothing was on the books in the data.` };
     const types = this._types(s, site_types, site_groups);
@@ -108,16 +119,22 @@ export class PacingCore {
       for (const [stay, entries] of Object.entries(byStay)) {
         if (stay < stay_from || stay > stay_to) continue;
         const e = lastAtOrBefore(entries, i);
-        const nights = e ? e[1] : 0;
-        const rev = e ? e[2] : 0;
+        let nights = e ? e[1] : 0, rev = e ? (e[2] === null ? null : e[2] / 100) : 0, cap = s.sites[t]?.[stay] ?? 0;
+        if (business !== "all") {
+          const sh = s.short[t]?.[stay] ? lastAtOrBefore(s.short[t][stay], i)?.[1] || 0 : 0;
+          const k = s.short_rate_ratio?.[this.siteTypes.groupOf[t]] ?? 1;
+          const longN = nights - Math.min(sh, nights);
+          [nights, rev] = splitNight(nights, rev, sh, k, business);
+          if (business === "short") cap = Math.max(0, cap - longN);
+        }
         const key = group_by === "site_type" ? t : group_by === "site_group" ? (this.siteTypes.groupOf[t] || "Other")
           : group_by === "month" ? stay.slice(0, 7)
           : group_by === "stay_date" ? stay : "total";
         const g = (groups[key] ||= { nights: 0, revenue: 0, capacity: 0, nightsNoRev: 0 });
         g.nights += nights;
         // nights with no revenue data (a zero-night row with no revenue is not missing anything)
-        if (rev === null) { if (nights > 0) { revenueMissing = true; g.nightsNoRev += nights; } } else g.revenue += rev / 100;  // stored in cents
-        if (open) g.capacity += s.sites[t]?.[stay] ?? 0;  // winter-only sites are not summer capacity
+        if (rev === null) { if (nights > 0) { revenueMissing = true; g.nightsNoRev += nights; } } else g.revenue += rev;  // stored in cents
+        if (open) g.capacity += cap;  // winter-only sites are not summer capacity
       }
     }
     const rows = Object.entries(groups).sort().map(([k, g]) => ({
@@ -132,6 +149,8 @@ export class PacingCore {
     return {
       season, season_name: this.config[season]?.name, stay_from, stay_to,
       site_types: site_types?.length ? site_types : "all", site_groups: site_groups?.length ? site_groups : undefined,
+      business: business === "all" ? undefined : business,
+      business_note: business === "all" ? undefined : BUSINESS_NOTE[business],
       as_of_requested: as_of || "latest", as_of_report_used: s.as_of_dates[i],
       revenue_complete: !revenueMissing,
       revenue_note: revenueMissing ? "Some nights in this range have no revenue data; revenue and ADR cover only the nights that have it." : undefined,
@@ -141,9 +160,9 @@ export class PacingCore {
 
   // Totals on the books for every report day of a season (the booking curve), for stays in
   // [stay_from, stay_to] and the chosen site types. One pass over each series' change points.
-  curve({ season, stay_from, stay_to, site_types, site_groups }) {
+  curve({ season, stay_from, stay_to, site_types, site_groups, business = "all" }) {
     const s = this.seasons[String(season)];
-    if (!s) return [];
+    if (!s || (business !== "all" && !s.short)) return [];
     const n = s.as_of_dates.length;
     const dN = new Float64Array(n + 1), dR = new Float64Array(n + 1), dX = new Float64Array(n + 1);
     const types = this._types(s, site_types, site_groups);
@@ -151,10 +170,21 @@ export class PacingCore {
       for (const [stay, entries] of Object.entries(s.series[t] || {})) {
         if (stay < stay_from || stay > stay_to) continue;
         let pn = 0, pr = 0, px = 0;
-        for (const [i, nights, rev] of entries) {
-          const r = rev === null ? 0 : rev / 100, x = rev === null ? nights : 0;
+        const step = (i, nights, r) => {
+          const x = r === null ? nights : 0; r = r === null ? 0 : r;
           dN[i] += nights - pn; dR[i] += r - pr; dX[i] += x - px;
           pn = nights; pr = r; px = x;
+        };
+        if (business === "all") { for (const [i, nights, rev] of entries) step(i, nights, rev === null ? null : rev / 100); continue; }
+        // walk the change points of the total and of the short-term count together
+        const sh = s.short[t]?.[stay] || [], k = s.short_rate_ratio?.[this.siteTypes.groupOf[t]] ?? 1;
+        let a = 0, b = 0, n = 0, r = 0, S = 0;
+        while (a < entries.length || b < sh.length) {
+          const i = Math.min(entries[a]?.[0] ?? Infinity, sh[b]?.[0] ?? Infinity);
+          while (a < entries.length && entries[a][0] === i) { n = entries[a][1]; r = entries[a][2] === null ? null : entries[a][2] / 100; a++; }
+          while (b < sh.length && sh[b][0] === i) { S = sh[b][1]; b++; }
+          const [vn, vr] = splitNight(n, r, S, k, business);
+          step(i, vn, vr);
         }
       }
     }
@@ -168,7 +198,8 @@ export class PacingCore {
   }
 
   cancellations({ season, arrival_from, arrival_to, cancelled_from, cancelled_to, as_of, site_types, site_groups,
-                  include_booking_errors = false, group_by = "none" }) {
+                  include_booking_errors = false, group_by = "none", business = "all" }) {
+    const longStay = this.seasons[String(season)]?.long_stay_nights || 28;
     const cutoff = as_of || cancelled_to;
     if (site_groups?.length) site_types = [...(site_types || []), ...site_groups.flatMap((g) =>
       this.siteTypes.types.filter((t) => this.siteTypes.groupOf[t] === g))];
@@ -177,7 +208,8 @@ export class PacingCore {
       (!arrival_from || c.arrival >= arrival_from) && (!arrival_to || c.arrival <= arrival_to) &&
       (!cancelled_from || c.cancel_date >= cancelled_from) && (!cutoff || c.cancel_date <= cutoff) &&
       (!site_types?.length || site_types.includes(c.site_type)) &&
-      (include_booking_errors || !c.booking_error));
+      (include_booking_errors || !c.booking_error) &&
+      (business === "all" || (business === "short") === (c.nights < longStay)));
     const groups = {};
     for (const c of rows) {
       const key = group_by === "site_type" ? c.site_type : group_by === "arrival_month" ? c.arrival.slice(0, 7)
@@ -188,7 +220,7 @@ export class PacingCore {
       g.lost_charges += c.charges; g.fees_kept += c.fee;
     }
     return {
-      season, filters: { arrival_from, arrival_to, cancelled_from, cancelled_to: cutoff, site_types: site_types || "all" },
+      season, filters: { arrival_from, arrival_to, cancelled_from, cancelled_to: cutoff, site_types: site_types || "all", business },
       booking_errors_excluded: !include_booking_errors,
       rows: Object.entries(groups).sort().map(([k, g]) => ({
         group: k, cancelled_sites: g.sites, reservations: g.reservations.size, nights: g.nights,
@@ -196,6 +228,16 @@ export class PacingCore {
       })),
     };
   }
+}
+
+// One stay date and site type on one report day, for a business: "all", "short" (stays under 28 nights) or "long".
+// total nights n and revenue r (dollars, or null) from the report; sh = short-term nights (capped at n); k = how much
+// more a short-term night earns than a long-term one for this group (revenue is split as r x k*S / (k*S + L)).
+export function splitNight(n, r, sh, k, business) {
+  if (business === "all") return [n, r];
+  const S = Math.min(sh, n), L = n - S;
+  const rs = r === null ? null : S + L ? (r * k * S) / (k * S + L) : 0;
+  return business === "short" ? [S, rs] : [L, r === null ? null : r - rs];
 }
 
 function lastAtOrBefore(entries, i) {

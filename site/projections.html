@@ -33,6 +33,11 @@
     </select></label>
     <div class="group" role="group" aria-label="Months" id="f-months"></div>
     <label>Sites <select id="f-groups"></select></label>
+    <label>Business <select id="f-business">
+      <option value="all">All guests</option>
+      <option value="short">Short-term (under 28 nights)</option>
+      <option value="long">Long-term (28+ nights)</option>
+    </select></label>
   </section>
 
   <div id="warn"></div>
@@ -73,6 +78,7 @@
       <p><strong>Scenarios</strong>: conservative = 85% of the reference season's new bookings, base = 100%, optimistic = 115%. The range is not a guarantee: see the accuracy table.</p>
       <p><strong>Revenue</strong> = revenue on the books less the share expected to cancel + projected new nights × the rate the reference season's late bookings came in at. Set <strong>Rates vs reference</strong> if your rates for new bookings are higher or lower than last year's. Cancellation fees you keep are shown separately and are not in projected revenue.</p>
       <p><strong>When bookings open matters</strong>: Summer 2025 opened for booking in November 2024 but Summer 2026 only in January 2026, so in February 2026 Summer 2026 looked far behind and the projection ran 15% low; it was within about 4% from mid-March on. Before a season opens for booking the projection is simply the reference season's total.</p>
+      <p><strong>Business</strong>: short-term (stays under 28 nights) and long-term (28+) can be projected separately, each from the same business a year earlier, including its own cancellations. Short-term nights come from Campspot's booking records; revenue is split by how much more short-term nights earn (an estimate). Tested on Summer 2026: the short-term projection was within about 4% from mid-December on, even in February when the combined projection was 15% low: that miss was all long-term guests booking later than in 2025 (long-term ran 29% low that day). Long-term revenue is less reliable early on (up to 17% low in spring) because the reference season's early revenue is itself estimated.</p>
       <p><strong>Estimated history</strong>: before each season's first daily report, nights on the books are rebuilt from Campspot booking records (see the dashboard). Where the reference season's books on the as-of date were rebuilt, the accuracy table says "rebuilt".</p>
     </div>
   </section>

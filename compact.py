@@ -4,10 +4,15 @@ Usage: python compact.py snowy.sqlite out_dir/
 Writes out_dir/season_<season id>.json (e.g. season_winter-2025-26.json):
   {"season", "name", "as_of_dates": [...], "sites": {type: {stay_date: capacity}},
    "series": {type: {stay_date: [[as_of_index, nights, revenue_cents_or_null], ...]}},
-   "estimated": {...} (rebuilt days), "gaps": [[last report, next report], ...] (no usable report in between)}
+   "estimated": {...} (rebuilt days), "gaps": [[last report, next report], ...] (no usable report in between),
+   "short": {type: {stay_date: [[as_of_index, short-term nights], ...]}} (stays under 28 nights; stay_mix.py),
+   "short_rate_ratio": {site group: k} (splits each night's revenue between short- and long-term)}
+Also out_dir/short_stays.json: short stays on the books in seasons still open (hashed keys), for the daily update.
 Value on any report day = the last entry at or before that day's index.
 """
-import hashlib, json, os, sqlite3, sys
+import datetime as dt, hashlib, json, os, sqlite3, sys
+import stay_mix
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 def main(db_path, out_dir):
     db = sqlite3.connect(db_path); os.makedirs(out_dir, exist_ok=True)
@@ -18,7 +23,10 @@ def main(db_path, out_dir):
         rows = db.execute('''SELECT site_type, stay_date, as_of, sum(nights),
                                CASE WHEN sum(revenue IS NULL) THEN NULL ELSE round(sum(revenue) * 100) END, sum(active_sites)
                              FROM snap WHERE season=? GROUP BY 1,2,3 ORDER BY 1,2,3''', (season,))
+        totals = {}
         for t, stay, as_of, n, rev, cap in rows:
+            tot = totals.setdefault((t, stay), [])
+            if not tot or tot[-1][1] != n: tot.append((idx[as_of], n))
             s = series.setdefault(t, {}).setdefault(stay, [])
             if not s or s[-1][1] != n or s[-1][2] != rev:
                 s.append([idx[as_of], n, None if rev is None else int(rev)])
@@ -26,6 +34,11 @@ def main(db_path, out_dir):
         cfg = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'seasons.json'))).get(str(season), {})
         out = {'season': season, 'name': cfg.get('name', season), 'open': cfg.get('open'), 'close': cfg.get('close'),
                'revision': cfg.get('revision', 1), 'as_of_dates': dates, 'sites': sites, 'series': series}
+        if db.execute("SELECT name FROM sqlite_master WHERE name='short_events'").fetchone():
+            out['short'] = stay_mix.short_series(db, season, dates, totals)
+            mix = json.load(open(os.path.join(HERE, 'stay_mix.json')))
+            out['long_stay_nights'] = mix['long_stay_nights']
+            out['short_rate_ratio'] = mix['short_rate_ratio'].get(season.split('-')[0], {})
         has_notes = db.execute("SELECT name FROM sqlite_master WHERE name='season_notes'").fetchone()
         notes = db.execute('SELECT nights_estimated_before, revenue_estimated_before FROM season_notes WHERE season=?',
                            (season,)).fetchone() if has_notes else None
@@ -47,6 +60,21 @@ def main(db_path, out_dir):
         with open(path, 'w') as f: json.dump(out, f, separators=(',', ':'))
         print(path, round(os.path.getsize(path) / 1e6, 2), 'MB')
     export_cancels(db, out_dir)
+    export_short_stays(db, out_dir)
+
+def export_short_stays(db, out_dir):
+    """Short stays on the books whose season is not settled yet (closed + 7 days before the latest report), so the
+    daily update can carry the short-term count on: [key, site type, arrival, departure, booked]."""
+    if not db.execute("SELECT name FROM sqlite_master WHERE name='short_stays'").fetchone(): return
+    latest = db.execute('SELECT max(as_of) FROM snap').fetchone()[0]
+    cfg = stay_mix.seasons_cfg()
+    open_from = min((v['open'] for v in cfg.values()
+                     if (dt.date.fromisoformat(v['close']) + dt.timedelta(7)).isoformat() >= latest), default='9999')
+    rows = [[short_hash(f'{c}|{s}|{a}|{d}'), t, a, d, b] for c, s, a, d, t, b in db.execute(
+        'SELECT confirmation, site, arrival, departure, site_type, booked FROM short_stays WHERE departure > ? ORDER BY arrival, 1', (open_from,))]
+    path = os.path.join(out_dir, 'short_stays.json')
+    with open(path, 'w') as f: json.dump({'columns': ['key', 'site_type', 'arrival', 'departure', 'booked'], 'rows': rows}, f, separators=(',', ':'))
+    print(path, len(rows), 'short stays on the books')
 
 REAL = "source NOT LIKE 'rebuilt%' AND source NOT LIKE 'estimated%'"
 

@@ -38,6 +38,14 @@ def _get(r, key):
     return ''
 
 
+def daily_email_dates(a, dep):
+    """The daily origination email ("Arrival Date"/"Departure Date" columns) shows both dates one day early: checked
+    on 1,235 reservations also in the one-off origination export (Dec 2026), which agrees with the rent roll; the
+    booking date is the same in both. Must match ingest-core.mjs."""
+    shift = lambda d: (dt.date.fromisoformat(d) + dt.timedelta(1)).isoformat() if d else d
+    return shift(a), shift(dep)
+
+
 def read_originations(src, classify_site, parse_date, until=None):
     """Every booked site in the origination reports, de-duplicated across overlapping reports.
     Guest names and staff names are not kept. Only types read from daily reports (site_types.json import=true),
@@ -62,6 +70,8 @@ def read_originations(src, classify_site, parse_date, until=None):
             if not imported(raw):
                 continue
             a, dep, orig = parse_date(_get(r, 'arr')), parse_date(_get(r, 'dep')), parse_date(_get(r, 'orig'))
+            if 'Arrival Date' in r:
+                a, dep = daily_email_dates(a, dep)
             conf, site = r['Confirmation'].strip(), cancel_import.norm_site(_get(r, 'site'))
             k = (conf, site, a, dep, r['Reservation Status'])
             if not a or not dep or k in seen or (until and orig and orig >= until):

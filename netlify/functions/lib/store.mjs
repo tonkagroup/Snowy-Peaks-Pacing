@@ -33,6 +33,7 @@ export async function readData({ fresh = false } = {}) {
   if (stored) useCorrectedSeasons(data, bundled.seasons);
   data.config = bundled.config;
   data.siteTypes = bundled.siteTypes;
+  data.shortSeed = bundled.shortSeed;
   cache = { data, at: Date.now() };
   return data;
 }
@@ -60,13 +61,19 @@ export function mergeNewerDays(base, stored) {
       const prev = series.at(-1);
       if (!prev || prev[1] !== v[1] || prev[2] !== v[2]) series.push([idx, v[1], v[2]]);
     }
+    if (out.short && stored.short) for (const [t, byStay] of Object.entries(stored.short)) for (const [stay, entries] of Object.entries(byStay)) {
+      const v = valueAt(entries, si);
+      const sr = ((out.short[t] ||= {})[stay] ||= []);
+      if ((sr.at(-1)?.[1] ?? 0) !== (v?.[1] ?? 0)) sr.push([idx, v?.[1] ?? 0]);
+      if (!sr.length) delete out.short[t][stay];
+    }
   });
   if (stored.as_of_dates.at(-1) > last) out.sites = stored.sites; // site counts from the newest report
   return out;
 }
 
 export async function writeData(data) {
-  const { config, siteTypes, ...rest } = data;
+  const { config, siteTypes, shortSeed, ...rest } = data;
   await store().setJSON(KEY, rest);
   cache = { data, at: Date.now() };
 }

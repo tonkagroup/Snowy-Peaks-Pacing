@@ -18,7 +18,9 @@ const addMonths = (s, n) => { const d = new Date(D(s)); d.setUTCMonth(d.getUTCMo
 const pctDiff = (a, b) => (b ? `${a >= b ? "+" : "−"}${Math.abs((100 * (a - b)) / b).toFixed(1)}%` : "—");
 
 let core, P;
-const state = { season: null, asOf: null, ref: "auto", cx: 1, rate: 0, months: [], groups: "all" };
+const state = { season: null, asOf: null, ref: "auto", cx: 1, rate: 0, months: [], groups: "all", business: "all" };
+const projectors = {};
+const projector = (b) => (projectors[b] ||= new Projector(core, { business: b }));
 const name = (s) => core.config[s]?.name || s;
 const kindOf = (s) => s.split("-")[0];
 function color(s) {
@@ -57,6 +59,7 @@ function buildFilters() {
   $("f-rate").onchange = (e) => { state.rate = +e.target.value; render(); };
   const g = $("f-groups"); g.add(new Option("All sites", "all")); for (const x of P.groups) g.add(new Option(x, x));
   g.onchange = () => { state.groups = g.value; render(); };
+  $("f-business").onchange = (e) => { state.business = e.target.value; P = projector(state.business); refreshRefs(); render(); };
   $("f-months").onclick = (e) => {
     const m = e.target.dataset?.m; if (!m) return;
     const on = state.months.includes(m); if (on && state.months.length === 1) return;
@@ -100,7 +103,8 @@ function render() {
   const cxTxt = state.cx === 1 ? "at the reference rate" : `${Math.round(Math.abs(state.cx - 1) * 100)}% ${state.cx > 1 ? "above" : "below"} the reference rate`;
   const rateTxt = state.rate ? `; new bookings' rates ${Math.round(Math.abs(state.rate) * 100)}% ${state.rate > 0 ? "above" : "below"} the reference` : "";
   $("subtitle").textContent = `${name(S)} projected from the books on ${longDate(p.as_of)}, using ${p.refs.map(name).join(" + ")} from ${p.refs.map((r) => longDate(p.ref_dates[r])).join(" / ")}. ` +
-    `${state.groups === "all" ? "All sites" : state.groups}; ${p.months.map(monthName).join(", ")} stays. Cancellations ${cxTxt}${rateTxt}.`;
+    `${state.groups === "all" ? "All sites" : state.groups}; ${p.months.map(monthName).join(", ")} stays` +
+    `${state.business === "all" ? "" : state.business === "short" ? "; short-term guests (stays under 28 nights)" : "; long-term guests (28+ nights)"}. Cancellations ${cxTxt}${rateTxt}.`;
   renderWarnings(p);
   renderKpis(p, ref);
   renderMonths(p, ref);
@@ -258,7 +262,7 @@ function defaultSeason() {
   try {
     const data = await load();
     core = new PacingCore(data.seasons, data.config, data.cancels, data.siteTypes);
-    P = new Projector(core);
+    P = projector("all");
     window.__proj = P; // for checks
     if (!projectable().length) throw new Error("No season can be projected yet: it needs a finished season of the same kind before it.");
     buildFilters(); setSeason(defaultSeason()); render();

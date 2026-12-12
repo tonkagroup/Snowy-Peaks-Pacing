@@ -25,7 +25,6 @@ async function engine() {
   const d = await readData();
   if (d !== pacingFor) {
     pacing = new PacingCore(d.seasons, d.config, d.cancels, d.siteTypes); pacingFor = d;
-    pacing.projector = new Projector(pacing);
   }
   return pacing;
 }
@@ -49,7 +48,9 @@ function tools(p) {
         "Nights on the books, revenue (Campspot site revenue), average rate, site-nights available and occupancy % for stays in a date range, " +
         "exactly as the books stood on a given morning (as_of). Omit as_of (null) for the latest report (final numbers for past seasons). " +
         "Use as_of to compare seasons at the same point in the booking cycle. If no report exists on as_of, the latest earlier report is used " +
-        "and returned as as_of_report_used. Filter by site_types and/or site_groups (both empty = all sites).",
+        "and returned as as_of_report_used. Filter by site_types and/or site_groups (both empty = all sites). " +
+        "business splits short-term guests (stays under 28 nights: nights from booking records, revenue an estimate within about 3%; occupancy of the " +
+        "site-nights left after long-term guests) from long-term guests (28+ nights: occupancy of all site-nights).",
       strict: true,
       input_schema: {
         type: "object",
@@ -60,8 +61,9 @@ function tools(p) {
           site_types: { type: "array", items: { type: "string", enum: TYPES } },
           site_groups: { type: "array", items: { type: "string", enum: GROUPS } },
           group_by: { type: "string", enum: ["none", "site_type", "site_group", "month", "stay_date"] },
+          business: { type: "string", enum: ["all", "short", "long"], description: "all guests; short = stays under 28 nights; long = stays of 28+ nights" },
         },
-        required: ["season", "stay_from", "stay_to", "as_of", "site_types", "site_groups", "group_by"],
+        required: ["season", "stay_from", "stay_to", "as_of", "site_types", "site_groups", "group_by", "business"],
         additionalProperties: false,
       },
     },
@@ -95,9 +97,10 @@ function tools(p) {
           site_groups: { type: "array", items: { type: "string", enum: GROUPS } },
           include_booking_errors: { type: "boolean" },
           group_by: { type: "string", enum: ["none", "site_type", "arrival_month", "cancel_month", "days_before_arrival"] },
+          business: { type: "string", enum: ["all", "short", "long"], description: "all guests; short = stays under 28 nights; long = stays of 28+ nights" },
         },
         required: ["season", "arrival_from", "arrival_to", "cancelled_from", "cancelled_to", "as_of", "site_types", "site_groups",
-          "include_booking_errors", "group_by"],
+          "include_booking_errors", "group_by", "business"],
         additionalProperties: false,
       },
     },
@@ -112,7 +115,9 @@ function tools(p) {
         "Cancellation fees kept are not in projected revenue. Backtest of Summer 2026 from Summer 2025 (nights): +8% (Sep-Nov 2025, before bookings opened), " +
         "+1% (Dec 15), -8% (Jan 15), -15.5% (Feb 15: Summer 2026 opened for booking in January, Summer 2025 in November), then within about 4% from Mar 15 " +
         "and within 3% from May. Winter 2026-27 Oct-Nov stays from Winter 2025-26: within 3% except +8% (Sep 15) and +10% (Oct 1); actual sometimes outside the range. " +
-        "Winter guests rarely cancel (6 cancellations in all of Winter 2025-26); early departures are included in the reference's net new bookings.",
+        "Winter guests rarely cancel (6 cancellations in all of Winter 2025-26); early departures are included in the reference's net new bookings. " +
+        "business projects short-term (under 28 nights) or long-term (28+) guests from the same business a year earlier: Summer 2026 short-term was within " +
+        "about 4% from mid-December on (even Feb 15, when long-term ran 29% low because long-term guests booked later); long-term revenue is less reliable early.",
       strict: true,
       input_schema: {
         type: "object",
@@ -124,8 +129,9 @@ function tools(p) {
           site_groups: { type: "array", items: { type: "string", enum: GROUPS }, description: "Empty = all" },
           cancellation_multiplier: { type: "number", description: "1 = cancellations at the reference rate; 1.25 = 25% more; 0.75 = 25% fewer" },
           rate_change: { type: "number", description: "0 = new bookings at the reference season's rates; 0.1 = 10% higher" },
+          business: { type: "string", enum: ["all", "short", "long"], description: "all guests; short = stays under 28 nights; long = stays of 28+ nights" },
         },
-        required: ["season", "as_of", "reference_seasons", "months", "site_groups", "cancellation_multiplier", "rate_change"],
+        required: ["season", "as_of", "reference_seasons", "months", "site_groups", "cancellation_multiplier", "rate_change", "business"],
         additionalProperties: false,
       },
     },
@@ -133,7 +139,8 @@ function tools(p) {
 }
 
 function runProjection(p, input) {
-  const pr = p.projector || (p.projector = new Projector(p));
+  const b = input.business || "all";
+  const pr = ((p.projectors ||= {})[b] ||= new Projector(p, { business: b }));
   const res = pr.project({ season: input.season, as_of: input.as_of || undefined, refs: input.reference_seasons,
     months: input.months, groups: input.site_groups, cancel_multiplier: input.cancellation_multiplier || 1, rate_change: input.rate_change || 0 });
   if (res.error) return res;
@@ -160,7 +167,7 @@ function runProjection(p, input) {
   return {
     season: res.season, as_of: res.as_of, reference_seasons: res.refs, reference_dates: res.ref_dates,
     reference_final: { season: ref, nights: fin.nights, revenue: fin.revenue },
-    cancellation_multiplier: res.cancel_multiplier, rate_change: res.rate_change,
+    business: b, cancellation_multiplier: res.cancel_multiplier, rate_change: res.rate_change,
     cancel_rates_by_month: Object.fromEntries(Object.entries(res.rates).map(([k, v]) => [k, { current_bookings: Number(v.existing.toFixed(3)), new_bookings: Number(v.later.toFixed(3)) }])),
     totals: { site_nights_available: res.totals.cap, on_books: res.totals.otb, on_books_revenue: r(res.totals.otbRev),
       conservative: sc(res.totals.conservative), base: sc(res.totals.base), optimistic: sc(res.totals.optimistic) },
@@ -175,6 +182,7 @@ The park:
 - Two seasons a year. Summer: stays May 1 - Sep 30. Winter: stays Oct 1 - Apr 30, across the new year (season ids like "winter-2026-27").
 - Summer bookings open around January 1 (a few earlier); about 60% of summer business is nightly guests, the rest monthly. Winter is mostly guests staying monthly or the whole 7 months; winter bookings start in late summer.
 - Site groups: RV Site, Lodging (rooms and rental RVs), Tent. "Winter Electric Only" sites are winter-only and are not counted as summer capacity.
+- The owner runs two businesses: short-term guests (stays under 28 nights; about 60% of summer revenue on about 43% of nights) and long-term guests (28+ nights; monthly discounts start at one month, larger for longer stays; nearly all of winter). When asked about pace, consider whether the split (business "short" / "long") explains it.
 - "Pull Through With Patio and Parking" holds the new premium pull-through sites until they meet premium standard; they move into Premium Pull-Through for Summer 2027. When comparing Premium Pull-Through across years, say that its site count grew; the RV Site group comparison is unaffected.
 - Not in the data: mobile home lots, RV storage and add-ons.
 - Revenue is Campspot site revenue (reservation charges). It excludes deposits and other miscellaneous charges.
