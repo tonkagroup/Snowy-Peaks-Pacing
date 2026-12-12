@@ -1,14 +1,16 @@
-// GET /api/data: the season data for the dashboard (same passcode as the question box).
-// Until the daily update (Phase 6) stores live data, this serves the files bundled with the deploy.
-import { loadData } from "./lib/pacing.mjs";
-import { BUNDLED_DIR, passcodeError } from "./lib/bundled.mjs";
+// GET /api/data: the live season data for the dashboard (same passcode as the question box).
+// Serves what the daily update stored; before its first run, the files bundled with the deploy.
+import { readData } from "./lib/store.mjs";
+import { passcodeError } from "./lib/bundled.mjs";
 
-let cache = null;
 export default async (req) => {
   const denied = passcodeError(req);
   if (denied) return denied;
-  cache ||= JSON.stringify({ ...loadData(BUNDLED_DIR), meta: { source: "bundled", recent: [] } });
-  return new Response(cache, { headers: { "content-type": "application/json", "cache-control": "private, no-cache" } });
+  const d = await readData();
+  const meta = { source: d.meta?.source || "bundled", last_ingest: d.meta?.last_ingest, recent: (d.meta?.log || []).slice(0, 20) };
+  return new Response(JSON.stringify({ seasons: d.seasons, config: d.config, cancels: d.cancels, siteTypes: d.siteTypes, meta }), {
+    headers: { "content-type": "application/json", "cache-control": "private, no-cache" },
+  });
 };
 
 export const config = { path: "/api/data" };

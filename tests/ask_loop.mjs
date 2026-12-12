@@ -25,6 +25,8 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, r));
 process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${server.address().port}`;
 process.env.ANTHROPIC_API_KEY = "test-key";
+// no stored daily-update data: the function falls back to the files bundled with the deploy
+process.env.PACING_LOCAL_STORE = `/tmp/ask-loop-no-store-${process.pid}.json`;
 const { default: ask } = await import("../netlify/functions/ask.mjs");
 const engine = new Pacing(new URL("../data", import.meta.url).pathname);
 

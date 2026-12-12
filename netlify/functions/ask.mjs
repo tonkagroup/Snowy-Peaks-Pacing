@@ -7,8 +7,9 @@
 // Claude never sees raw files; it can only call the lookup tools below, which return exact numbers from the same
 // engine the dashboard uses.
 import Anthropic from "@anthropic-ai/sdk";
-import { Pacing } from "./lib/pacing.mjs";
-import { BUNDLED_DIR, passcodeError } from "./lib/bundled.mjs";
+import { PacingCore } from "../../site/js/pacing-core.mjs";
+import { passcodeError } from "./lib/bundled.mjs";
+import { readData } from "./lib/store.mjs";
 
 const client = new Anthropic();
 
@@ -17,9 +18,13 @@ const EFFORT = process.env.ASK_EFFORT || "low";
 const MAX_STEPS = 12;
 const MAX_BODY = 2_000_000;   // characters; a long conversation is far below this
 
-// Until the daily update (Phase 6) stores live data, the data files bundled with the deploy are used.
-let pacing = null;
-const engine = () => (pacing ||= new Pacing(BUNDLED_DIR));
+// The live data (updated each morning by the daily update); rebuilt only when the stored data changes.
+let pacing = null, pacingFor = null;
+async function engine() {
+  const d = await readData();
+  if (d !== pacingFor) { pacing = new PacingCore(d.seasons, d.config, d.cancels, d.siteTypes); pacingFor = d; }
+  return pacing;
+}
 
 const DATE = { type: "string", description: "YYYY-MM-DD" };
 
@@ -150,7 +155,7 @@ export default async (req) => {
     return Response.json({ messages, done: true, answer: "That question needed too many lookups. Try narrowing it down." });
   }
 
-  const p = engine();
+  const p = await engine();
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Denver" });
   let response;
   try {

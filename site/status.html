@@ -28,12 +28,18 @@ async function check(e) {
     const r = await fetch("/api/status", { headers: { "x-ask-passcode": p.value } });
     const d = await r.json();
     if (d.ok) localStorage.setItem("askPasscode", p.value);
-    const label = { ASK_PASSCODE: "Passcode", ANTHROPIC_API_KEY: "Claude API key (question box)", INGEST_TOKEN: "Daily update token (set up later)" };
+    const label = { ASK_PASSCODE: "Passcode", ANTHROPIC_API_KEY: "Claude API key (question box)", INGEST_TOKEN: "Daily update token" };
     let h = "<table><tr><th>Setting</th><th></th></tr>" + Object.entries(d.settings).map(([k, v]) =>
       `<tr><td>${label[k]}</td><td class="${v ? "ok" : "no"}">${v ? "set" : "not set"}</td></tr>`).join("") + "</table>";
     if (d.ok) h += "<table><tr><th>Season</th><th>Latest report</th><th>Report days</th></tr>" + Object.values(d.seasons).map((s) =>
       `<tr><td>${esc(s.name)}</td><td>${esc(s.latest_report)}</td><td>${s.report_days}</td></tr>`).join("") + "</table>";
-    else h = `<p class="no">${esc(d.error)}</p>` + h;
+    if (d.ok && d.daily) {
+      const when = d.daily.last_ingest ? new Date(d.daily.last_ingest).toLocaleString("en-US", { timeZone: "America/Denver", dateStyle: "medium", timeStyle: "short" }) + " MT" : "has not run yet (showing the data bundled with the site)";
+      h += `<h2>Daily update</h2><p>Last run: ${esc(when)}</p>`;
+      if (d.daily.recent.length) h += "<table><tr><th>File</th><th>Result</th></tr>" + d.daily.recent.map((e) =>
+        `<tr><td>${esc(e.file)}</td><td class="${e.status === "rejected" ? "no" : ""}">${esc(e.result || e.status)}</td></tr>`).join("") + "</table>";
+    }
+    if (!d.ok) h = `<p class="no">${esc(d.error)}</p>` + h;
     out.innerHTML = h;
   } catch (err) { out.innerHTML = `<p class="no">Could not reach the site's functions: ${esc(err.message)}</p>`; }
 }
