@@ -55,6 +55,9 @@ def build(db, src, classify_site, parse_date, until=None):
         c = cancel_date.get((it['conf'], it['site'], it['arr'], it['dep'])) if it['cancelled'] else None
         if it['cancelled'] and not c:
             continue                  # cancelled, date unknown: leave it out (as early_history does)
+        if until and c and c >= until:
+            c = None                  # cancelled after the cutoff: still on the books as of the cutoff (test cuts only;
+                                      # one-off exports and later booking records would otherwise leak it in)
         day = dt.date.fromisoformat(it['arr'])
         while day.isoformat() < it['dep']:
             ev[(it['type'], day.isoformat(), it['orig'])] += 1
